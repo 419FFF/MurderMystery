@@ -2,3 +2,6 @@
 /generated/
 /minecraft/
 /target/
+pom.xml.versionsBackup
+.github/building/.gradle/
+*.log

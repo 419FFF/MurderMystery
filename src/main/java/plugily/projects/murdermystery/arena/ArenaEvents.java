@@ -18,8 +18,12 @@
 
 package plugily.projects.murdermystery.arena;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.EntityType;
@@ -30,8 +34,11 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerAnimationType;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -39,6 +46,7 @@ import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.Vector;
 import plugily.projects.minigamesbox.api.arena.IArenaState;
 import plugily.projects.minigamesbox.api.arena.IPluginArena;
 import plugily.projects.minigamesbox.api.user.IUser;
@@ -69,6 +77,11 @@ import plugily.projects.murdermystery.utils.ItemPosition;
 public class ArenaEvents extends PluginArenaEvents {
 
   private final Main plugin;
+  /**
+   * Timestamp of the last real melee damage event per player. Used by the swing
+   * fallback to detect whether the server already handled the hit itself.
+   */
+  private final Map<UUID, Long> lastMeleeDamage = new HashMap<>();
 
   public ArenaEvents(Main plugin) {
     super(plugin);
@@ -94,8 +107,12 @@ public class ArenaEvents extends PluginArenaEvents {
       return;
     }
     Player player = (Player) event.getEntity();
+    Arena arena = plugin.getArenaRegistry().getArena(player);
+    if(arena == null) {
+      return;
+    }
     IUser user = plugin.getUserManager().getUser(player);
-    if(!Role.isRole(Role.ANY_DETECTIVE, user)) {
+    if(!Role.isRole(Role.ANY_DETECTIVE, user, arena)) {
       return;
     }
     if(user.getCooldown("bow_shot") > 0) {
@@ -108,7 +125,9 @@ public class ArenaEvents extends PluginArenaEvents {
     }
     user.setCooldown("bow_shot", bowCooldown);
     plugin.getBukkitHelper().applyActionBarCooldown(player, bowCooldown);
-    VersionUtils.setMaterialCooldown(player, event.getBow().getType(), 20 * (plugin.getConfig().getInt("Bow.Cooldown", 5)));
+    if(event.getBow() != null) {
+      VersionUtils.setMaterialCooldown(player, event.getBow().getType(), 20 * bowCooldown);
+    }
   }
 
   @EventHandler
@@ -156,6 +175,7 @@ public class ArenaEvents extends PluginArenaEvents {
         ItemPosition.setItem(user, ItemPosition.BOW, new ItemStack(Material.BOW, 1));
         ItemPosition.setItem(user, ItemPosition.INFINITE_ARROWS, new ItemStack(Material.ARROW, plugin.getConfig().getInt("Bow.Amount.Arrows.Fake", 3)));
         new MessageBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_BOW_PICKUP").asKey().player(player).arena(arena).sendArena();
+        plugin.getAchievementManager().handleBowPickup(player);
       }
 
       return;
@@ -192,6 +212,7 @@ public class ArenaEvents extends PluginArenaEvents {
     ItemStack stack = new ItemStack(Material.GOLD_INGOT, murderGameGoldPickupEvent.getAmount());
     ItemPosition.addItem(user, ItemPosition.GOLD_INGOTS, stack);
     user.adjustStatistic("LOCAL_GOLD", stack.getAmount());
+    plugin.getAchievementManager().handleGoldPickup(player, stack.getAmount(), user.getStatistic("LOCAL_GOLD"));
     ArenaUtils.addScore(user, ArenaUtils.ScoreAction.GOLD_PICKUP, stack.getAmount());
 
     new MessageBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_SCORE_GOLD").asKey().player(player).arena(arena).sendPlayer();
@@ -230,11 +251,29 @@ public class ArenaEvents extends PluginArenaEvents {
 
 
   @EventHandler
+  public void onProjectileHit(ProjectileHitEvent event) {
+    if(!(event.getEntity() instanceof Arrow)) {
+      return;
+    }
+    Arrow arrow = (Arrow) event.getEntity();
+    if(!(arrow.getShooter() instanceof Player)) {
+      return;
+    }
+    Player shooter = (Player) arrow.getShooter();
+    Arena arena = plugin.getArenaRegistry().getArena(shooter);
+    if(arena == null) {
+      return;
+    }
+    plugin.getAchievementManager().handleArrowNearMiss(shooter, arena, arrow.getLocation());
+  }
+
+  @EventHandler
   public void onMurdererDamage(EntityDamageByEntityEvent e) {
     if(!(e.getDamager() instanceof Player) || e.getEntityType() != EntityType.PLAYER) {
       return;
     }
     Player attacker = (Player) e.getDamager();
+    lastMeleeDamage.put(attacker.getUniqueId(), System.currentTimeMillis());
     IUser userAttacker = plugin.getUserManager().getUser(attacker);
     Player victim = (Player) e.getEntity();
     IUser userVictim = plugin.getUserManager().getUser(victim);
@@ -262,30 +301,38 @@ public class ArenaEvents extends PluginArenaEvents {
     }
 
     //check if sword has cooldown
-    if(ServerVersion.Version.isCurrentLower(ServerVersion.Version.v1_11)) {
-      if(plugin.getUserManager().getUser(attacker).getCooldown("sword_attack") > 0) {
-        return;
-      }
-    } else if(attacker.hasCooldown(plugin.getSwordSkinManager().getMurdererSword(attacker).getType())) {
+    if(plugin.getUserManager().getUser(attacker).getCooldown("sword_attack") > 0) {
       return;
     }
 
-    if(Role.isRole(Role.MURDERER, userVictim)) {
-      plugin.getRewardsHandler().performReward(attacker, plugin.getRewardsHandler().getRewardType("KILL_MURDERER"));
-    } else if(Role.isRole(Role.ANY_DETECTIVE, userVictim)) {
+    applyMurdererHit(attacker, userAttacker, victim, userVictim);
+  }
+
+  /**
+   * Applies a murderer sword hit: rewards, statistics, score and the kill itself.
+   *
+   * @param attacker     murderer that hit
+   * @param userAttacker murderer user
+   * @param victim       hit player
+   * @param userVictim   hit player user
+   */
+  private void applyMurdererHit(Player attacker, IUser userAttacker, Player victim, IUser userVictim) {
+    if(Role.isRole(Role.ANY_DETECTIVE, userVictim)) {
       plugin.getRewardsHandler().performReward(attacker, plugin.getRewardsHandler().getRewardType("KILL_DETECTIVE"));
     }
 
     XSound.ENTITY_PLAYER_DEATH.play(victim.getLocation());
+    plugin.getAchievementManager().markDamager(victim, attacker);
     victim.damage(100.0);
 
-    IUser user = plugin.getUserManager().getUser(attacker);
-
-    user.adjustStatistic("KILLS", 1);
-    user.adjustStatistic("LOCAL_KILLS", 1);
-    ArenaUtils.addScore(user, ArenaUtils.ScoreAction.KILL_PLAYER, 0);
+    userAttacker.adjustStatistic("KILLS", 1);
+    userAttacker.adjustStatistic("LOCAL_KILLS", 1);
+    ArenaUtils.addScore(userAttacker, ArenaUtils.ScoreAction.KILL_PLAYER, 0);
 
     Arena arena = plugin.getArenaRegistry().getArena(attacker);
+    if(arena == null) {
+      return;
+    }
     if(Role.isRole(Role.ANY_DETECTIVE, userVictim) && arena.lastAliveDetective()) {
       //if already true, no effect is done :)
       arena.setDetectiveDead(true);
@@ -294,6 +341,111 @@ public class ArenaEvents extends PluginArenaEvents {
       }
       ArenaUtils.dropBowAndAnnounce(arena, victim);
     }
+  }
+
+  /**
+   * Fallback for servers that do not honour {@link org.bukkit.World#setPVP(boolean)}.
+   * 1.8 never fires {@link EntityDamageByEntityEvent} for player melee while the
+   * world pvp flag is disabled, so the swing itself is evaluated here. The hit is
+   * only applied when no melee damage event was fired for the same swing, therefore
+   * servers with working pvp keep the vanilla handling.
+   *
+   * @param event arm swing animation event
+   */
+  @EventHandler(priority = EventPriority.MONITOR)
+  public void onMurdererSwing(PlayerAnimationEvent event) {
+    if(event.getAnimationType() != PlayerAnimationType.ARM_SWING) {
+      return;
+    }
+    Player attacker = event.getPlayer();
+    Arena arena = plugin.getArenaRegistry().getArena(attacker);
+    if(arena == null || arena.getArenaState() != IArenaState.IN_GAME) {
+      return;
+    }
+    IUser userAttacker = plugin.getUserManager().getUser(attacker);
+    if(userAttacker.isSpectator() || !Role.isRole(Role.MURDERER, userAttacker, arena)) {
+      return;
+    }
+    ItemStack murdererSword = plugin.getSwordSkinManager().getMurdererSword(attacker);
+    ItemStack itemInHand = VersionUtils.getItemInHand(attacker);
+    if(murdererSword == null || itemInHand == null || itemInHand.getType() != murdererSword.getType()) {
+      return;
+    }
+    Player target = findSwordTarget(attacker, arena);
+    if(target == null) {
+      return;
+    }
+    long swingTime = System.currentTimeMillis();
+    //the melee damage event (if this server fires one) is processed in the same tick
+    Bukkit.getScheduler().runTaskLater(plugin, () -> {
+      Long lastDamage = lastMeleeDamage.get(attacker.getUniqueId());
+      if(lastDamage != null && lastDamage >= swingTime) {
+        return;
+      }
+      if(!target.isOnline() || target.isDead()) {
+        return;
+      }
+      Arena currentArena = plugin.getArenaRegistry().getArena(attacker);
+      if(currentArena == null || currentArena.getArenaState() != IArenaState.IN_GAME
+        || !currentArena.isMurderAlive(attacker) || !currentArena.getPlayersLeft().contains(target)) {
+        return;
+      }
+      IUser userVictim = plugin.getUserManager().getUser(target);
+      if(userVictim.isSpectator() || Role.isRole(Role.MURDERER, userVictim, currentArena)) {
+        return;
+      }
+      if(userAttacker.getCooldown("sword_attack") > 0) {
+        return;
+      }
+      applyMurdererHit(attacker, userAttacker, target, userVictim);
+      //blocks a following melee damage event from counting this kill twice
+      userAttacker.setCooldown("sword_attack", 0.5);
+    }, 2L);
+  }
+
+  /**
+   * Finds the closest player the murderer is looking at within sword reach.
+   *
+   * @param attacker murderer to check
+   * @param arena    arena of the murderer
+   * @return player in front of the murderer or null if none is there
+   */
+  private Player findSwordTarget(Player attacker, Arena arena) {
+    Location eyes = attacker.getEyeLocation();
+    Vector look = eyes.getDirection();
+    if(look.lengthSquared() < 1.0E-4) {
+      return null;
+    }
+    look = look.normalize();
+    Player best = null;
+    double bestAngle = 0.90D;
+    for(Player candidate : arena.getPlayersLeft()) {
+      if(candidate.equals(attacker) || candidate.isDead() || !candidate.isOnline()) {
+        continue;
+      }
+      if(!candidate.getWorld().equals(eyes.getWorld())) {
+        continue;
+      }
+      IUser candidateUser = plugin.getUserManager().getUser(candidate);
+      if(candidateUser.isSpectator() || Role.isRole(Role.MURDERER, candidateUser, arena)) {
+        continue;
+      }
+      Location target = candidate.getLocation().add(0, 0.9D, 0);
+      double distance = eyes.distance(target);
+      if(distance > 3.0D || distance < 0.1D) {
+        continue;
+      }
+      double dot = look.dot(target.toVector().subtract(eyes.toVector()).normalize());
+      if(dot < bestAngle) {
+        continue;
+      }
+      if(!attacker.hasLineOfSight(candidate)) {
+        continue;
+      }
+      best = candidate;
+      bestAngle = dot;
+    }
+    return best;
   }
 
 
@@ -338,10 +490,12 @@ public class ArenaEvents extends PluginArenaEvents {
       arena.setCharacter(Arena.CharacterType.HERO, attacker);
     }
     XSound.ENTITY_PLAYER_DEATH.play(victim.getLocation());
+    plugin.getAchievementManager().markDamager(victim, attacker);
     victim.damage(100.0);
 
 
     userAttacker.adjustStatistic("KILLS", 1);
+    plugin.getAchievementManager().handleBowKill(attacker, victim, arena);
     if(Role.isRole(Role.MURDERER, userAttacker)) {
       userAttacker.adjustStatistic("LOCAL_KILLS", 1);
       arena.adjustContributorValue(Role.DETECTIVE, userAttacker, plugin.getRandom().nextInt(2));
@@ -386,6 +540,16 @@ public class ArenaEvents extends PluginArenaEvents {
       return;
     }
     IUser user = plugin.getUserManager().getUser(player);
+    Player trackedKiller = plugin.getAchievementManager().getDamager(player);
+    Player killer = player.getKiller() != null ? player.getKiller() : trackedKiller;
+    boolean inGame = arena.getArenaState() == IArenaState.IN_GAME;
+    if(inGame && player.getLastDamageCause() != null
+        && player.getLastDamageCause().getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.DROWNING) {
+      plugin.getAchievementManager().handleDrowning(player);
+    }
+    if(inGame && killer != null && Role.isRole(Role.MURDERER, plugin.getUserManager().getUser(killer), arena)) {
+      plugin.getAchievementManager().handleMurdererKill(killer);
+    }
     ComplementAccessor.getComplement().setDeathMessage(e, "");
     e.getDrops().clear();
     e.setDroppedExp(0);
@@ -399,6 +563,9 @@ public class ArenaEvents extends PluginArenaEvents {
       player.setAllowFlight(false);
       user.setStatistic("LOCAL_GOLD", 0);
       return;
+    }
+    if(Role.isRole(Role.MURDERER, user, arena)) {
+      plugin.getAchievementManager().handleMurdererDeath(player, killer, arena);
     }
     if(Role.isRole(Role.MURDERER, user, arena) && arena.lastAliveMurderer()) {
       ArenaUtils.onMurdererDeath(arena);
@@ -487,7 +654,7 @@ public class ArenaEvents extends PluginArenaEvents {
         if(player.getInventory().getItem(ItemPosition.BOW_LOCATOR.getOtherRolesItemPosition()) != null) {
           ItemStack bowLocator = new ItemStack(Material.COMPASS, 1);
           ItemMeta bowMeta = bowLocator.getItemMeta();
-          ComplementAccessor.getComplement().setDisplayName(bowMeta, new MessageBuilder("IN_GAME_MESSAGES_ARENA_LOCATOR_BOW").asKey().player(player).arena(arena).build() + " §7| §a" + (int) Math.round(player.getLocation().distance(player.getCompassTarget())));
+          ComplementAccessor.getComplement().setDisplayName(bowMeta, new MessageBuilder("IN_GAME_MESSAGES_ARENA_LOCATOR_BOW").asKey().player(player).arena(arena).build() + " §7| §a" + formatDistance(player));
           bowLocator.setItemMeta(bowMeta);
           ItemPosition.setItem(user, ItemPosition.BOW_LOCATOR, bowLocator);
           return;
@@ -501,13 +668,23 @@ public class ArenaEvents extends PluginArenaEvents {
           IUser playerUser = plugin.getUserManager().getUser(p);
 
           if(Role.isRole(Role.INNOCENT, playerUser, playerArena) || Role.isRole(Role.ANY_DETECTIVE, playerUser, playerArena)) {
-            ComplementAccessor.getComplement().setDisplayName(innocentMeta, new MessageBuilder("IN_GAME_MESSAGES_ARENA_LOCATOR_INNOCENT").asKey().player(player).arena(arena).build() + " §7| §a" + (int) Math.round(player.getLocation().distance(p.getLocation())));
+            String distance = p.getWorld().equals(player.getWorld())
+                ? String.valueOf((int) Math.round(player.getLocation().distance(p.getLocation()))) : "?";
+            ComplementAccessor.getComplement().setDisplayName(innocentMeta, new MessageBuilder("IN_GAME_MESSAGES_ARENA_LOCATOR_INNOCENT").asKey().player(player).arena(arena).build() + " §7| §a" + distance);
             innocentLocator.setItemMeta(innocentMeta);
             ItemPosition.setItem(user, ItemPosition.INNOCENTS_LOCATOR, innocentLocator);
           }
         }
       }
     }
+  }
+
+  private String formatDistance(Player player) {
+    org.bukkit.Location target = player.getCompassTarget();
+    if(target == null || target.getWorld() == null || !target.getWorld().equals(player.getWorld())) {
+      return "?";
+    }
+    return String.valueOf((int) Math.round(player.getLocation().distance(target)));
   }
 
   @EventHandler

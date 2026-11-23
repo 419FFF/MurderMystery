@@ -1,6 +1,107 @@
+# MurderMystery arena selector (map selector) configuration.
+#
+# The selector is the port of the BedWars1058 arena GUI: every arena is shown in a
+# fixed slot with its own material, name and lore. Arenas can be grouped by adding
+# "group: <name>" to their section in arenas.yml. Use /mm arenas [group] to open it.
+#
+# Placeholders:
+#   %arena%       arena id
+#   %map%         map name of the arena
+#   %group%       group of the arena
+#   %players%     players currently in the arena
+#   %maxplayers%  maximum players of the arena
+#   %status%      readable state (see Status below)
+#
+# Materials use Spigot 1.8 names, colored wool/glass values are set with Data.
+
+Arena-Selector:
+  # Should /mm arenas open this selector?
+  Enabled: true
+  # Inventory title, %group% is replaced with the opened group
+  Title: "&8Arena Selector &7(%group%)"
+  # Inventory size, must be a multiple of 9 (max 54)
+  Inventory-Size: 54
+  # Slots used for arena items, separated by commas
+  Use-Slots: '10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34'
+  # Should arenas that are already playing be shown (click = spectate)?
+  Show-Playing: true
+  # Should empty slots be filled?
+  Filler:
+    Enabled: true
+    Material: STAINED_GLASS_PANE
+    Data: 15
+    Name: "&r"
+  # Item per arena state
+  States:
+    WAITING_FOR_PLAYERS:
+      Material: WOOL
+      Data: 5
+      Name: "&a&l%arena%"
+      Lore:
+        - "&7Map: &f%map%"
+        - "&7Players: &f%players%&7/&f%maxplayers%"
+        - "&7Status: &a%status%"
+        - ""
+        - "&eClick to join!"
+    STARTING:
+      Material: WOOL
+      Data: 4
+      Name: "&e&l%arena%"
+      Lore:
+        - "&7Map: &f%map%"
+        - "&7Players: &f%players%&7/&f%maxplayers%"
+        - "&7Status: &e%status%"
+        - ""
+        - "&eClick to join!"
+    IN_GAME:
+      Material: WOOL
+      Data: 14
+      Name: "&c&l%arena%"
+      Lore:
+        - "&7Map: &f%map%"
+        - "&7Players: &f%players%&7/&f%maxplayers%"
+        - "&7Status: &c%status%"
+        - ""
+        - "&eClick to spectate!"
+    ENDING:
+      Material: WOOL
+      Data: 1
+      Name: "&6&l%arena%"
+      Lore:
+        - "&7Map: &f%map%"
+        - "&7Players: &f%players%&7/&f%maxplayers%"
+        - "&7Status: &6%status%"
+        - ""
+        - "&eClick to spectate!"
+    RESTARTING:
+      Material: WOOL
+      Data: 7
+      Name: "&8&l%arena%"
+      Lore:
+        - "&7Map: &f%map%"
+        - "&7Status: &8%status%"
+    FULL_GAME:
+      Material: WOOL
+      Data: 11
+      Name: "&b&l%arena%"
+      Lore:
+        - "&7Map: &f%map%"
+        - "&7Players: &f%players%&7/&f%maxplayers%"
+        - "&7Status: &b%status%"
+        - ""
+        - "&eClick to spectate!"
+  # Readable name used for %status%
+  Status:
+    WAITING_FOR_PLAYERS: "Waiting for players"
+    STARTING: "Starting"
+    IN_GAME: "In game"
+    ENDING: "Ending"
+    RESTARTING: "Restarting"
+    FULL_GAME: "Full"
+
 # Don't edit it. But who's stopping you? It's your server!
 # Really, don't edit ;p
 # You edited it, huh? Next time hurt yourself!
 Do-Not-Edit:
-  File-Version: 1
+  File-Version: 2
   Core-Version: 1

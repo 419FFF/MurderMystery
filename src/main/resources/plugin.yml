@@ -2,8 +2,8 @@ name: MurderMystery
 main: plugily.projects.murdermystery.Main
 authors: [ PlugilyProjects, Tigerpanzer_02 ]
 version: ${project.version}
-softdepend: [CorpseReborn, PlaceholderAPI, Parties, Spigot-Party-API-PAF, PartyAndFriends, ViaVersion, ProtocolSupport]
-api-version: 1.13
+# Only Spigot 1.8.8 is targeted, so no api-version is set (it would be ignored by 1.8).
+softdepend: [CorpseReborn, PlaceholderAPI, Parties, Spigot-Party-API-PAF, PartyAndFriends, ViaVersion, ProtocolSupport, SlimeWorldManager, AdvancedSlimeWorldManager, SlimePaper, Multiverse-Core, slopCore]
 
 commands:
   MurderMystery:
@@ -16,6 +16,39 @@ commands:
     aliases: [mma, murderadmin]
 
 permissions:
+  # MiniGamesBox checks <plugin name>.join.* and <plugin name>.join.<arena> when a
+  # player joins an arena. Without declaring them Bukkit defaults unregistered
+  # permissions to op, so normal players could not join any arena. Declaring the
+  # wildcard as default true lets everyone join; deny it per group with LuckPerms.
+  murdermystery.join.*:
+    description: Allows joining any MurderMystery arena
+    default: true
+  murdermystery.fullgames:
+    description: Allows joining arenas that are already full
+    default: op
+  murdermystery.arenas:
+    description: Allows opening the arena/map selector
+    default: true
+  murdermystery.command.roleselector:
+    description: Allows opening the role pass menu
+    default: true
+  murdermystery.achievements:
+    description: Allows viewing MurderMystery achievement progress
+    default: true
+  # MiniGamesBox's setup GUI checks this legacy node. Having the normal node grants
+  # it as well - keep this link one-directional, circular children overflow Bukkit's
+  # permission calculation (StackOverflowError) and abort plugin loading.
+  murdermystery.admin.setup:
+    description: Allows creating/editing arenas
+    default: op
+    children:
+      murdermysteryadmin.admin.setup: true
+  murdermysteryadmin.admin.setup:
+    description: Legacy alias of murdermystery.admin.setup
+    default: op
+  murdermystery.admin:
+    description: Allows bypassing the MurderMystery lobby protection (editing the lobby)
+    default: op
   murdermystery.admin.*:
     default: op
     children:

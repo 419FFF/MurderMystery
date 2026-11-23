@@ -19,10 +19,17 @@
 package plugily.projects.murdermystery.commands.arguments;
 
 import plugily.projects.minigamesbox.classic.commands.arguments.PluginArgumentsRegistry;
+import plugily.projects.minigamesbox.classic.commands.arguments.data.CommandArgument;
 import plugily.projects.murdermystery.Main;
 import plugily.projects.murdermystery.commands.arguments.admin.RolePassArgument;
+import plugily.projects.murdermystery.commands.arguments.admin.arena.SetLobbyArgument;
+import plugily.projects.murdermystery.commands.arguments.admin.arena.SetupArenaArgument;
 import plugily.projects.murdermystery.commands.arguments.admin.arena.SpecialBlockRemoverArgument;
+import plugily.projects.murdermystery.commands.arguments.game.AchievementsArgument;
+import plugily.projects.murdermystery.commands.arguments.game.ArenaSelectorArgument;
 import plugily.projects.murdermystery.commands.arguments.game.RoleSelectorArgument;
+
+import java.util.List;
 
 /**
  * @author Plajer
@@ -33,10 +40,21 @@ public class ArgumentsRegistry extends PluginArgumentsRegistry {
 
   public ArgumentsRegistry(Main plugin) {
     super(plugin);
+
+    // Remove the MiniGamesBox arena selector, the MurderMystery map selector replaces it
+    List<CommandArgument> mainArguments = getMappedArguments().get(plugin.getPluginNamePrefixLong());
+    if(mainArguments != null) {
+      mainArguments.removeIf(argument -> argument.getArgumentName().equalsIgnoreCase("arenas"));
+    }
+
     //register basic arugments
+    new ArenaSelectorArgument(this);
+    new AchievementsArgument(this);
     new RoleSelectorArgument(this);
 
     //register admin related arguments
+    new SetupArenaArgument(this);
+    new SetLobbyArgument(this);
     new SpecialBlockRemoverArgument(this);
     new RolePassArgument(this);
   }

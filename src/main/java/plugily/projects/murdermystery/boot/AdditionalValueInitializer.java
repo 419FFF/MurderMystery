@@ -57,6 +57,12 @@ public class AdditionalValueInitializer {
     getStatsStorage().registerStatistic("LOCAL_GOLD", new StatisticType("local_gold", false, "int(11) NOT NULL DEFAULT '0'"));
     getStatsStorage().registerStatistic("LOCAL_KILLS", new StatisticType("local_kills", false, "int(11) NOT NULL DEFAULT '0'"));
     getStatsStorage().registerStatistic("LOCAL_CURRENT_PRAY", new StatisticType("local_current_pray", false, "int(11) NOT NULL DEFAULT '0'"));
+    // Achievement counters (persistent so progress survives restarts)
+    getStatsStorage().registerStatistic("ACHIEVEMENT_GOLD", new StatisticType("achievement_gold", true, "int(11) NOT NULL DEFAULT '0'"));
+    getStatsStorage().registerStatistic("ACHIEVEMENT_DROWNS", new StatisticType("achievement_drowns", true, "int(11) NOT NULL DEFAULT '0'"));
+    getStatsStorage().registerStatistic("ACHIEVEMENT_SPECIAL_WINS", new StatisticType("achievement_special_wins", true, "int(11) NOT NULL DEFAULT '0'"));
+    getStatsStorage().registerStatistic("ACHIEVEMENT_DETECTIVE_WINS", new StatisticType("achievement_detective_wins", true, "int(11) NOT NULL DEFAULT '0'"));
+    getStatsStorage().registerStatistic("ACHIEVEMENT_INNOCENT_WINS", new StatisticType("achievement_innocent_wins", true, "int(11) NOT NULL DEFAULT '0'"));
   }
 
   private void registerPermission() {

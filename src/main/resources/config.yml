@@ -36,6 +36,61 @@ Bungee-Mode: false
 Inventory-Manager: true
 
 
+# Arena world management (multi arena + Slime World Manager support)
+#
+# Every arena is loaded from its own map. The following options are read from
+# arenas.yml for every arena:
+#   world:    the world the arena runs in (created/copied when missing)
+#   use-map:  the map template, either a Slime World Manager slime world or a
+#             world folder inside the server directory
+#             When it is empty or equals "world" the world itself is the template.
+#
+# After every game the arena world is unloaded and loaded again, which fully resets
+# the map (blocks, chests, entities). The arena end location has to be in another
+# world so players can leave before the reset happens.
+# Servers that tick worlds in parallel (WindSpigot) cannot unload worlds at runtime
+# without crashing, so there the transient entities are cleaned in place instead.
+World-Manager:
+  # Should MurderMystery manage arena worlds/maps?
+  Enabled: true
+  # Copy/clone the map template to the arena world name.
+  # This allows using the same map for multiple arenas at the same time.
+  Clone-Maps: true
+  # Unload and reload the arena world after every game to fully restore the map.
+  Reset-After-Game: true
+  # Delete the copied world folders when the plugin gets disabled.
+  Delete-Worlds-On-Disable: false
+
+# The shared lobby all arenas use when a player leaves or a game ends.
+# Set it in game with /mma setlobby (BedWars1058 style). It is stored in lobby.yml.
+
+
+# Something on your server may change the weather even when doWeatherCycle is
+# disabled, or a copied map world may be saved while raining. MurderMystery
+# cancels rain as soon as it starts and keeps its worlds clear.
+Weather:
+  # Clear rain and thunder in arena worlds and the shared lobby
+  Clear-Rain: true
+  # Also clear weather in every other world on the server
+  All-Worlds: false
+
+
+
+# MurderMystery achievements from the SLOP achievement reference.
+#
+# When slopCore is installed the unlocks and tier progress are stored on the
+# proxy, announced in slopCore's format and listed in /achievements under the
+# extra group (set slopCore's gamemode to "all" on a MurderMystery server).
+# Without slopCore the unlocks are kept in internal/data.yml and progress uses
+# the plugin statistics, so achievements still work on a standalone server.
+Achievements:
+  # Should achievements be unlocked?
+  Enabled: true
+  # Radius in blocks used for the "narrowly dodged" achievements
+  Near-Miss-Radius: 2.5
+
+
+
 Commands:
   # Commands which can be used in game, remove all of them to disable (only works if Block.In-Game.Commands = true)
   Whitelist:
@@ -180,7 +235,10 @@ Time-Manager:
   Starting: 60
   Shorten-Waiting-Full: 15
   Shorten-Waiting-Force: 5
-  In-Game: 270
+  # Time limit of the game in seconds. -1 or 0 disables the limit, the round then
+  # only ends when the murderer or the innocents win. The scoreboard shows the
+  # elapsed time while the limit is disabled.
+  In-Game: -1
   Ending: 10
   Restarting: 5
 
@@ -251,7 +309,8 @@ Murderer:
   # Enter a multiplier (min 2, max 10, 1 is normal speed)
   Speed: 3
   # Should the Murderer get a locator with Innocent location information
-  # gets the locator if arena time lower 30 and only one innocent left
+  # gets the locator when only one innocent is left (and, if a time limit is set,
+  # during the last 30 seconds of the game)
   Locator: true
 
 
@@ -261,8 +320,10 @@ Sword:
   # blinking each tick
   Speed: 0.65
   Fly:
-    # How many blocks should the sword fly
-    Range: 20
+    # The thrown sword flies until it hits a player, a block, the arena ends or the
+    # murderer leaves the arena. Set a positive value here to keep a hard distance
+    # limit in blocks (0 or -1 = unlimited).
+    Max-Range: 0
     # In what radius should we hit the players
     Radius: 0.5
   Cooldown:

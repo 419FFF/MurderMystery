@@ -21,6 +21,7 @@ package plugily.projects.murdermystery.arena.states;
 import plugily.projects.minigamesbox.classic.arena.PluginArena;
 import plugily.projects.minigamesbox.classic.arena.states.PluginRestartingState;
 import plugily.projects.murdermystery.arena.Arena;
+import plugily.projects.murdermystery.arena.ArenaUtils;
 
 /**
  * @author Plajer
@@ -36,6 +37,8 @@ public class RestartingState extends PluginRestartingState {
     if(pluginArena == null) {
       return;
     }
+    //the round is over, pvp is enabled again when the next round starts
+    ArenaUtils.setArenaPvp(pluginArena, false);
     if(arena.getTimer() <= 0) {
       if(pluginArena.isGoldVisuals()) {
         pluginArena.startGoldVisuals();

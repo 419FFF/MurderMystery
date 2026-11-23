@@ -57,6 +57,11 @@ public class ArenaManager extends PluginArenaManager {
     if(pluginArena == null) {
       return;
     }
+    if(plugin.getArenaSetupManager().isInSetup(player)) {
+      player.sendMessage(org.bukkit.ChatColor.RED + "You cannot join an arena while editing one. Use /"
+          + plugin.getCommandAdminPrefix() + " setuparena exit first.");
+      return;
+    }
     super.joinAttempt(player, arena);
     ArenaUtils.updateNameTagsVisibility(player);
   }
@@ -98,19 +103,20 @@ public class ArenaManager extends PluginArenaManager {
               players.add(gamePlayer);
             }
 
-            Player newMurderer = players.get(players.size() == 1 ? 0 : ThreadLocalRandom.current().nextInt(players.size()));
-            if(newMurderer != null) {
-              plugin.getDebugger().debug("A murderer left the game. New murderer: {0}", newMurderer.getName());
-              pluginArena.setCharacter(Arena.CharacterType.MURDERER, newMurderer);
-              pluginArena.addToMurdererList(newMurderer);
+            if(players.isEmpty()) {
+              plugin.getDebugger().debug("A murderer left the game but no new murderer could be selected.");
+              return;
             }
 
+            Player newMurderer = players.get(players.size() == 1 ? 0 : ThreadLocalRandom.current().nextInt(players.size()));
+            plugin.getDebugger().debug("A murderer left the game. New murderer: {0}", newMurderer.getName());
+            pluginArena.setCharacter(Arena.CharacterType.MURDERER, newMurderer);
+            pluginArena.addToMurdererList(newMurderer);
+
             new TitleBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_CHANGE").asKey().player(player).arena(pluginArena).sendArena();
-            if(newMurderer != null) {
-              new TitleBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_MURDERER").asKey().player(player).arena(pluginArena).sendPlayer();
-              plugin.getActionBarManager().addActionBar(player, new ActionBar((new MessageBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_CHANGE")).asKey(), ActionBar.ActionBarType.DISPLAY, 5));
-              ItemPosition.setItem(plugin.getUserManager().getUser(newMurderer), ItemPosition.MURDERER_SWORD, plugin.getSwordSkinManager().getRandomSwordSkin(player));
-            }
+            new TitleBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_MURDERER").asKey().player(newMurderer).arena(pluginArena).sendPlayer();
+            plugin.getActionBarManager().addActionBar(newMurderer, new ActionBar((new MessageBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_CHANGE")).asKey(), ActionBar.ActionBarType.DISPLAY, 5));
+            ItemPosition.setItem(plugin.getUserManager().getUser(newMurderer), ItemPosition.MURDERER_SWORD, plugin.getSwordSkinManager().getRandomSwordSkin(newMurderer));
           } else {
             plugin.getDebugger().debug("No new murderer added as there are some");
           }
@@ -142,6 +148,11 @@ public class ArenaManager extends PluginArenaManager {
     }
     ((MapRestorerManager) pluginArena.getMapRestorerManager()).removeBowHolo();
     boolean murderWon = arena.getPlayersLeft().size() == pluginArena.aliveMurderer();
+    boolean timeRanOut = !murderWon && arena.getArenaState() == IArenaState.IN_GAME && arena.getTimer() <= 0;
+    if(!quickStop) {
+      // Award wins, tiered achievements and the slopCore network counters once per game
+      plugin.getAchievementManager().handleGameEnd(pluginArena, murderWon, timeRanOut);
+    }
     for(Player player : arena.getPlayersLeft()) {
       if(!quickStop) {
         IUser user = plugin.getUserManager().getUser(player);

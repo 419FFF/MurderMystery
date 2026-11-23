@@ -20,6 +20,7 @@ package plugily.projects.murdermystery.events;
 
 import org.bukkit.Location;
 import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -33,6 +34,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.EulerAngle;
 import org.bukkit.util.Vector;
+import plugily.projects.minigamesbox.api.arena.IArenaState;
 import plugily.projects.minigamesbox.api.user.IUser;
 import plugily.projects.minigamesbox.classic.utils.version.ServerVersion;
 import plugily.projects.minigamesbox.classic.utils.version.VersionUtils;
@@ -91,12 +93,25 @@ public class PluginEvents implements Listener {
       return;
     }
     attackerUser.setCooldown("sword_shoot", swordFlyCooldown);
-    if(ServerVersion.Version.isCurrentLower(ServerVersion.Version.v1_11)) {
-      attackerUser.setCooldown("sword_attack", (plugin.getConfig().getInt("Sword.Cooldown.Attack", 1)));
-    } else {
-      VersionUtils.setMaterialCooldown(attacker ,plugin.getSwordSkinManager().getMurdererSword(attacker).getType(), 20 * (plugin.getConfig().getInt("Sword.Cooldown.Attack", 1)));
-    }
+    int swordAttackCooldown = plugin.getConfig().getInt("Sword.Cooldown.Attack", 1);
+    attackerUser.setCooldown("sword_attack", swordAttackCooldown);
+    VersionUtils.setMaterialCooldown(attacker, plugin.getSwordSkinManager().getMurdererSword(attacker).getType(), 20 * swordAttackCooldown);
     plugin.getBukkitHelper().applyActionBarCooldown(attacker, swordFlyCooldown);
+  }
+
+  /**
+   * Calls a boolean setter that does not exist on 1.8 (e.g. ArmorStand#setSilent).
+   *
+   * @param target object to call the method on
+   * @param method method name
+   * @param value  value to set
+   */
+  private void invokeBoolean(Object target, String method, boolean value) {
+    try {
+      target.getClass().getMethod(method, boolean.class).invoke(target, value);
+    } catch(Exception ignored) {
+      // method does not exist on this server version
+    }
   }
 
   private void createFlyingSword(Player attacker, IUser attackerUser) {
@@ -108,8 +123,8 @@ public class PluginEvents implements Listener {
     ArmorStand stand = (ArmorStand) attacker.getWorld().spawnEntity(standStart, EntityType.ARMOR_STAND);
     stand.setVisible(false);
     if(ServerVersion.Version.isCurrentHigher(ServerVersion.Version.v1_8_8)) {
-      stand.setInvulnerable(true);
-      stand.setSilent(true);
+      invokeBoolean(stand, "setInvulnerable", true);
+      invokeBoolean(stand, "setSilent", true);
     }
 
     VersionUtils.setItemInHand(stand, plugin.getSwordSkinManager().getMurdererSword(attacker));
@@ -126,30 +141,69 @@ public class PluginEvents implements Listener {
 
     Location initialise = plugin.getBukkitHelper().rotateAroundAxisY(new Vector(-0.8D, 1.45D, 0.0D), loc.getYaw()).toLocation(attacker.getWorld()).add(standStart)
       .add(plugin.getBukkitHelper().rotateAroundAxisY(plugin.getBukkitHelper().rotateAroundAxisX(new Vector(0.0D, 0.0D, 1.0D), loc.getPitch()), loc.getYaw()));
-    int maxRange = plugin.getConfig().getInt("Sword.Fly.Range", 20);
+    int maxRange = plugin.getConfig().getInt("Sword.Fly.Max-Range", 0);
     double maxHitRange = plugin.getConfig().getDouble("Sword.Fly.Radius", 0.5);
+    double nearMissRange = plugin.getConfig().getDouble("Achievements.Near-Miss-Radius", 2.5D);
+    final java.util.Set<java.util.UUID> nearPlayers = new java.util.HashSet<>();
     new BukkitRunnable() {
+      boolean hit;
+
       @Override
       public void run() {
+        // The sword only flies until the arena ends, the murderer leaves or it hits
+        // a player or a block - no time or distance limit by default.
+        Arena currentArena = plugin.getArenaRegistry().getArena(attacker);
+        if(!plugin.isEnabled() || !attacker.isOnline() || currentArena == null
+            || currentArena.getArenaState() != IArenaState.IN_GAME) {
+          removeSword();
+          return;
+        }
         VersionUtils.teleport(stand, standStart.add(vec));
         initialise.add(vec);
-        initialise.getWorld().getNearbyEntities(initialise, maxHitRange, maxHitRange, maxHitRange)
+        for(Entity entity : new java.util.ArrayList<>(initialise.getWorld().getNearbyEntities(initialise, maxHitRange, maxHitRange, maxHitRange))) {
+          if(!(entity instanceof Player)) {
+            continue;
+          }
+          Player victim = (Player) entity;
+          Arena victimArena = plugin.getArenaRegistry().getArena(victim);
+          if(victimArena == null || plugin.getUserManager().getUser(victim).isSpectator() || victim.equals(attacker)) {
+            continue;
+          }
+          hit = true;
+          killBySword(currentArena, attackerUser, victim);
+          removeSword();
+          return;
+        }
+        initialise.getWorld().getNearbyEntities(initialise, nearMissRange, nearMissRange, nearMissRange)
           .forEach(entity -> {
-            if(entity instanceof Player) {
-              Player victim = (Player) entity;
-              Arena arena = plugin.getArenaRegistry().getArena(victim);
-              if(arena == null) {
-                return;
-              }
-              if(!plugin.getUserManager().getUser(victim).isSpectator() && !victim.equals(attacker)) {
-                killBySword(arena, attackerUser, victim);
-                cancel();
-                stand.remove();
-              }
+            if(entity instanceof Player && !entity.equals(attacker)) {
+              nearPlayers.add(entity.getUniqueId());
             }
           });
-        if(loc.distance(initialise) > maxRange || initialise.getBlock().getType().isSolid()) {
-          cancel();
+        boolean blockHit = initialise.getBlock().getType().isSolid();
+        // Safety cap only, way beyond any arena map, so a sword shot over the void
+        // cannot load chunks forever
+        int hardLimit = maxRange > 0 ? maxRange : 512;
+        boolean outOfRange = loc.distance(initialise) > hardLimit;
+        boolean outOfWorld = initialise.getY() < 0 || initialise.getY() > attacker.getWorld().getMaxHeight();
+        if(blockHit || outOfRange || outOfWorld) {
+          removeSword();
+          if(!hit && !nearPlayers.isEmpty()) {
+            java.util.List<Player> dodged = new java.util.ArrayList<>();
+            for(java.util.UUID uuid : nearPlayers) {
+              Player player = org.bukkit.Bukkit.getPlayer(uuid);
+              if(player != null && player.isOnline()) {
+                dodged.add(player);
+              }
+            }
+            plugin.getAchievementManager().handleSwordNearMiss(attacker, dodged);
+          }
+        }
+      }
+
+      private void removeSword() {
+        cancel();
+        if(stand.isValid()) {
           stand.remove();
         }
       }
@@ -158,7 +212,7 @@ public class PluginEvents implements Listener {
 
   private void killBySword(Arena arena, IUser attackerUser, Player victim) {
     Arena victimArena = plugin.getArenaRegistry().getArena(victim);
-    if(arena == null) {
+    if(victimArena == null) {
       return;
     }
     IUser user = plugin.getUserManager().getUser(victim);
@@ -168,7 +222,14 @@ public class PluginEvents implements Listener {
       return;
     }
     XSound.ENTITY_PLAYER_DEATH.play(victim.getLocation(), 50, 1);
+    Player attacker = attackerUser.getPlayer();
+    if(attacker != null) {
+      plugin.getAchievementManager().markDamager(victim, attacker);
+    }
     victim.damage(100.0);
+    if(attacker != null) {
+      plugin.getAchievementManager().handleSwordThrowKill(attacker, victim);
+    }
     attackerUser.adjustStatistic("LOCAL_KILLS", 1);
     attackerUser.adjustStatistic("KILLS", 1);
     arena.adjustContributorValue(Role.DETECTIVE, user, plugin.getRandom().nextInt(2));
@@ -189,17 +250,6 @@ public class PluginEvents implements Listener {
       return;
     }
     event.setCancelled(true);
-    if(event.getBlock().getType() != XMaterial.ARMOR_STAND.parseMaterial()) {
-      return;
-    }
-    plugin.getHologramManager().getArmorStands().removeIf(armorStand -> {
-      boolean isSameType = armorStand.getLocation().getBlock().getType() == event.getBlock().getType();
-      if(isSameType) {
-        armorStand.remove();
-        armorStand.setCustomNameVisible(false);
-      }
-      return isSameType;
-    });
   }
 
   @EventHandler(priority = EventPriority.HIGH)

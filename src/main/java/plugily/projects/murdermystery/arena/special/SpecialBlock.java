@@ -29,7 +29,7 @@ import plugily.projects.minigamesbox.classic.utils.hologram.ArmorStandHologram;
  */
 public class SpecialBlock {
 
-  private final Location location;
+  private Location location;
   private final SpecialBlockType specialBlockType;
   private ArmorStandHologram armorStandHologram;
 
@@ -40,6 +40,10 @@ public class SpecialBlock {
 
   public Location getLocation() {
     return location;
+  }
+
+  public void setLocation(Location location) {
+    this.location = location;
   }
 
   public SpecialBlockType getSpecialBlockType() {

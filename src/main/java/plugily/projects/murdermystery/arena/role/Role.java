@@ -97,9 +97,9 @@ public enum Role {
       case MURDERER:
         return pluginArena.isCharacterSet(Arena.CharacterType.MURDERER) && pluginArena.getMurdererList().contains(player);
       case ANY_DETECTIVE:
-        return isRole(Role.DETECTIVE, user) || isRole(Role.FAKE_DETECTIVE, user);
+        return isRole(Role.DETECTIVE, user, arena) || isRole(Role.FAKE_DETECTIVE, user, arena);
       case INNOCENT:
-        return !isRole(Role.MURDERER, user) && !isRole(Role.ANY_DETECTIVE, user);
+        return !isRole(Role.MURDERER, user, arena) && !isRole(Role.ANY_DETECTIVE, user, arena);
       case DEATH:
         return pluginArena.isDeathPlayer(player);
       case SPECTATOR:

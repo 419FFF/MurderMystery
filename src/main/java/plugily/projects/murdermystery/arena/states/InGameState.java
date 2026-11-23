@@ -52,12 +52,21 @@ public class InGameState extends PluginInGameState {
       return;
     }
 
+    forceWorldPvp(pluginArena);
+
     // winner checks
-    if(pluginArena.getTimer() <= 0) {
+    int inGameLimit = getPlugin().getConfig().getInt("Time-Manager.In-Game", -1);
+    if(inGameLimit <= 0) {
+      // No time limit: the arena timer counts up so the scoreboard can show the
+      // elapsed game time. The round only ends when the murderer or the innocents win.
+      pluginArena.setTimer(pluginArena.incrementElapsedTime() + 1);
+    } else if(pluginArena.getTimer() <= 0) {
       getPlugin().getArenaManager().stopGame(false, pluginArena);
+      return;
     }
     if(pluginArena.getPlayersLeft().size() == pluginArena.aliveMurderer()) {
       getPlugin().getArenaManager().stopGame(false, pluginArena);
+      return;
     }
 
     distributeMurdererSword(pluginArena);
@@ -68,6 +77,17 @@ public class InGameState extends PluginInGameState {
       addMurdererSpeed(pluginArena);
     }
     spawnGold(pluginArena);
+  }
+
+  /**
+   * Keeps melee pvp enabled while the round is running. 1.8 does not fire melee
+   * damage events for player attacks while the world pvp flag is off, so the
+   * murderer sword would be useless after a server or plugin reset the flag.
+   *
+   * @param arena arena to check
+   */
+  private void forceWorldPvp(Arena arena) {
+    ArenaUtils.setArenaPvp(arena, true);
   }
 
   private void addMurdererSpeed(Arena pluginArena) {
@@ -82,26 +102,42 @@ public class InGameState extends PluginInGameState {
     }
   }
 
+  /**
+   * @param pluginArena arena to check
+   * @return seconds since the game started
+   */
+  private int getGameSeconds(Arena pluginArena) {
+    int limit = getPlugin().getConfig().getInt("Time-Manager.In-Game", -1);
+    if(limit <= 0) {
+      return pluginArena.getElapsedTime();
+    }
+    return Math.max(0, limit - pluginArena.getTimer());
+  }
+
   private void distributeMurdererSword(Arena pluginArena) {
-    int inGameLength = getPlugin().getConfig().getInt("Time-Manager.In-Game", 270);
-    if(pluginArena.getTimer() <= (inGameLength - 10) && pluginArena.getTimer() > (inGameLength - 15)) {
-      new MessageBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_SWORD_SOON").asKey().integer(pluginArena.getTimer() - (inGameLength - 15)).arena(pluginArena).sendArena();
-      for(Player p : pluginArena.getPlayers()) {
-        XSound.UI_BUTTON_CLICK.play(p.getLocation(), 1, 1);
+    int gameSeconds = getGameSeconds(pluginArena);
+    if(gameSeconds < 10 || gameSeconds >= 15) {
+      return;
+    }
+    new MessageBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_SWORD_SOON").asKey().integer(15 - gameSeconds).arena(pluginArena).sendArena();
+    for(Player p : pluginArena.getPlayers()) {
+      XSound.UI_BUTTON_CLICK.play(p.getLocation(), 1, 1);
+    }
+
+    if(gameSeconds == 14) {
+      if(pluginArena.getMurdererList().isEmpty()) {
+        getPlugin().getArenaManager().stopGame(false, pluginArena);
+        return;
       }
 
-      if(pluginArena.getTimer() == (inGameLength - 14)) {
-        if(pluginArena.getMurdererList().isEmpty()) getPlugin().getArenaManager().stopGame(false, pluginArena);
+      for(Player p : pluginArena.getMurdererList()) {
+        IUser murderer = getPlugin().getUserManager().getUser(p);
 
-        for(Player p : pluginArena.getMurdererList()) {
-          IUser murderer = getPlugin().getUserManager().getUser(p);
+        if(murderer.isSpectator() || !p.isOnline())
+          continue;
 
-          if(murderer.isSpectator() || !p.isOnline())
-            continue;
-
-          p.getInventory().setHeldItemSlot(0);
-          ItemPosition.setItem(murderer, ItemPosition.MURDERER_SWORD, pluginArena.getPlugin().getSwordSkinManager().getRandomSwordSkin(p));
-        }
+        p.getInventory().setHeldItemSlot(ItemPosition.MURDERER_SWORD.getMurdererItemPosition());
+        ItemPosition.setItem(murderer, ItemPosition.MURDERER_SWORD, pluginArena.getPlugin().getSwordSkinManager().getRandomSwordSkin(p));
       }
     }
   }
@@ -117,19 +153,25 @@ public class InGameState extends PluginInGameState {
   }
 
   private void givePlayerSurviveReward(Arena pluginArena) {
-    if(pluginArena.getTimer() % 30 == 0) {
+    int gameSeconds = getGameSeconds(pluginArena);
+    if(gameSeconds <= 0 || gameSeconds % 30 != 0) {
+      return;
+    }
+    if(getPlugin().getConfig().getInt("Time-Manager.In-Game", -1) > 0) {
+      // The "time left" title only makes sense when the game has a time limit
       new TitleBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_TIME_LEFT").arena(pluginArena).sendArena();
-      for(Player p : pluginArena.getPlayersLeft()) {
-        IUser user = getPlugin().getUserManager().getUser(p);
-        if(Role.isRole(Role.INNOCENT, user, pluginArena)) {
-          ArenaUtils.addScore(user, ArenaUtils.ScoreAction.SURVIVE_TIME, 0);
-        }
+    }
+    for(Player p : pluginArena.getPlayersLeft()) {
+      IUser user = getPlugin().getUserManager().getUser(p);
+      if(Role.isRole(Role.INNOCENT, user, pluginArena)) {
+        ArenaUtils.addScore(user, ArenaUtils.ScoreAction.SURVIVE_TIME, 0);
       }
     }
   }
 
   private void addInnocentLocator(Arena pluginArena) {
-    if(pluginArena.getTimer() <= 30 || pluginArena.getPlayersLeft().size() == pluginArena.aliveMurderer() + 1) {
+    boolean lastSeconds = getPlugin().getConfig().getInt("Time-Manager.In-Game", -1) > 0 && pluginArena.getTimer() <= 30;
+    if(lastSeconds || pluginArena.getPlayersLeft().size() == pluginArena.aliveMurderer() + 1) {
       if(getPlugin().getConfigPreferences().getOption("MURDERER_LOCATOR")) {
         ArenaUtils.updateInnocentLocator(pluginArena);
       }

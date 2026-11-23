@@ -20,6 +20,7 @@ package plugily.projects.murdermystery.arena;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
@@ -30,6 +31,7 @@ import plugily.projects.minigamesbox.api.user.IUser;
 import plugily.projects.minigamesbox.classic.arena.PluginArena;
 import plugily.projects.minigamesbox.classic.arena.managers.PluginMapRestorerManager;
 import plugily.projects.minigamesbox.classic.handlers.language.MessageBuilder;
+import plugily.projects.minigamesbox.classic.utils.configuration.ConfigUtils;
 import plugily.projects.minigamesbox.classic.utils.hologram.ArmorStandHologram;
 import plugily.projects.minigamesbox.classic.utils.version.VersionUtils;
 import plugily.projects.murdermystery.HookManager;
@@ -68,10 +70,13 @@ public class Arena extends PluginArena {
   private List<Location> playerSpawnPoints = new ArrayList<>();
   private int spawnGoldTimer = 0;
   private int spawnGoldTime = 0;
+  private int elapsedTime = 0;
   private boolean detectiveDead;
   private boolean murdererLocatorReceived;
   private boolean hideChances;
   private boolean goldVisuals = false;
+  private String group = "default";
+  private String worldName = "";
   private final Map<CharacterType, Player> gameCharacters = new EnumMap<>(CharacterType.class);
   private final MapRestorerManager mapRestorerManager;
   private ArmorStandHologram bowHologram;
@@ -133,6 +138,90 @@ public class Arena extends PluginArena {
     this.hideChances = hideChances;
   }
 
+  /**
+   * @return map selector group of this arena, arenas with the same group are listed together
+   */
+  public String getGroup() {
+    return group;
+  }
+
+  public void setGroup(String group) {
+    this.group = group == null || group.isEmpty() ? "default" : group;
+  }
+
+  /**
+   * @return world this arena is running in
+   */
+  public String getWorldName() {
+    return worldName;
+  }
+
+  public void setWorldName(String worldName) {
+    this.worldName = worldName;
+  }
+
+  /**
+   * Re-binds every stored location to the given world. Used after an arena world
+   * was unloaded and loaded again, because the old world instance is invalid then.
+   *
+   * @param world new world instance
+   */
+  public void rebindWorlds(@NotNull World world) {
+    setLobbyLocation(rebind(getLobbyLocation(), world));
+    setStartLocation(rebind(getStartLocation(), world));
+    setEndLocation(rebind(getEndLocation(), world));
+    setSpectatorLocation(rebind(getSpectatorLocation(), world));
+    playerSpawnPoints.replaceAll(location -> rebind(location, world));
+    goldSpawnPoints.replaceAll(location -> rebind(location, world));
+    for(SpecialBlock specialBlock : specialBlocks) {
+      specialBlock.setLocation(rebind(specialBlock.getLocation(), world));
+    }
+    worldName = world.getName();
+  }
+
+  @Nullable
+  private Location rebind(@Nullable Location location, @NotNull World world) {
+    if(location == null || location.getWorld() == null) {
+      return location;
+    }
+    String locationWorld = location.getWorld().getName();
+    if(!locationWorld.equalsIgnoreCase(world.getName())
+        && !locationWorld.equalsIgnoreCase(getMapName())
+        && !locationWorld.equalsIgnoreCase(getWorldName())
+        && !locationWorld.equalsIgnoreCase(getId())) {
+      // The location belongs to another world (e.g. the shared lobby end location),
+      // never drag it into the arena world
+      return location;
+    }
+    location.setWorld(world);
+    return location;
+  }
+
+  /**
+   * Sends a player out of the arena. Every arena uses the same shared lobby, like
+   * BedWars1058's {@code /bw setLobby} location. When no lobby is configured (or
+   * BungeeCord hub mode is active) the arena end location is used instead.
+   *
+   * @param player player to teleport
+   */
+  @Override
+  public void teleportToEndLocation(Player player) {
+    if(plugin == null || player == null) {
+      return;
+    }
+    if(plugin.isEnabled() && plugin.getConfigPreferences().getOption("BUNGEEMODE")
+        && ConfigUtils.getConfig(plugin, "bungee").getBoolean("End-Location-Hub", true)) {
+      super.teleportToEndLocation(player);
+      return;
+    }
+    Location lobby = plugin.getLobbyManager() == null ? null : plugin.getLobbyManager().getLobbyLocation();
+    if(lobby == null) {
+      super.teleportToEndLocation(player);
+      return;
+    }
+    VersionUtils.teleport(player, lobby);
+  }
+
   public boolean isDetectiveDead() {
     return detectiveDead;
   }
@@ -174,13 +263,13 @@ public class Arena extends PluginArena {
   private BukkitTask visualTask;
 
   public void startGoldVisuals() {
-    if(visualTask != null) {
+    if(visualTask != null || !goldVisuals) {
       return;
     }
     visualTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
       if(!goldVisuals || !plugin.isEnabled() || goldSpawnPoints.isEmpty() || getArenaState() != IArenaState.WAITING_FOR_PLAYERS) {
         //we need to cancel it that way as the arena class is an task
-        visualTask.cancel();
+        stopGoldVisuals();
         return;
       }
       for(Location goldLocations : goldSpawnPoints) {
@@ -191,6 +280,13 @@ public class Arena extends PluginArena {
     }, 20L, 20L);
   }
 
+  public void stopGoldVisuals() {
+    if(visualTask != null) {
+      visualTask.cancel();
+      visualTask = null;
+    }
+  }
+
   public boolean isGoldVisuals() {
     return goldVisuals;
   }
@@ -199,6 +295,8 @@ public class Arena extends PluginArena {
     this.goldVisuals = goldVisuals;
     if(goldVisuals) {
       startGoldVisuals();
+    } else {
+      stopGoldVisuals();
     }
   }
 
@@ -374,6 +472,26 @@ public class Arena extends PluginArena {
     return spawnGoldTime;
   }
 
+  /**
+   * @return seconds since the current game started, used when the game has no time limit
+   */
+  public int getElapsedTime() {
+    return elapsedTime;
+  }
+
+  /**
+   * Increases the elapsed game time by one second.
+   *
+   * @return new elapsed time
+   */
+  public int incrementElapsedTime() {
+    return ++elapsedTime;
+  }
+
+  public void resetElapsedTime() {
+    elapsedTime = 0;
+  }
+
   public int getSpawnGoldTimer() {
     return spawnGoldTimer;
   }
@@ -405,7 +523,8 @@ public class Arena extends PluginArena {
   public int getContributorValue(Role role, IUser user) {
     if(role == Role.MURDERER && murdererContributions.containsKey(user)) {
       return murdererContributions.get(user);
-    } else if(detectiveContributions.containsKey(user)) {
+    }
+    if(role != Role.MURDERER && detectiveContributions.containsKey(user)) {
       return detectiveContributions.get(user);
     }
     Player player = user.getPlayer();

@@ -90,13 +90,13 @@ Forcestart:
   move: false
 
 Arena-Selector:
-  disabled: true # disabled by default
   permission: ""
   execute:
     - "p:mm arenas"
   displayname: "&c&lArena selector &7(Right Click)"
   lore:
     - "&7Right-click to see all arenas"
+    - "&7and select the map you want to play"
   material: CHEST
   slot: 4
   stage: SERVER_JOIN
