@@ -152,7 +152,7 @@ public class ArenaModeSplitter {
         }
         String world = section.getString("world", id);
         String template = section.getString("use-map", world);
-        this.plugin.getArenaWorldManager().loadArenaWorld(id, world, template);
+        this.plugin.getArenaWorldManager().loadArenaWorld(id, world, template, true);
     }
 
     private String uniqueWorld(ConfigurationSection instances, String preferred, String fallback) {

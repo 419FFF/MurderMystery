@@ -20,5 +20,7 @@ public class WaitingState extends PluginWaitingState {
     }
     //players are only waiting here, melee pvp is enabled when the round starts
     ArenaUtils.setArenaPvp(pluginArena, false);
+    // a new round may be started again, see ArenaManager#stopGame
+    pluginArena.setRoundEnding(false);
   }
 }

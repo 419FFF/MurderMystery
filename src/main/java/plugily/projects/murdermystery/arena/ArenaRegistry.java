@@ -110,10 +110,13 @@ public class ArenaRegistry extends PluginArenaRegistry {
     }
     // The shared lobby also works when world management is disabled
     ensureEndLocation(config, id);
-    if(!plugin.getArenaWorldManager().isEnabled()) {
+    String path = "instances." + id + ".";
+    // generated copies (e.g. infection arenas) always run in their own cloned world
+    String clonedFrom = config.getString(path + "cloned-from", "");
+    boolean forceClone = clonedFrom != null && !clonedFrom.trim().isEmpty();
+    if(!plugin.getArenaWorldManager().isEnabled() && !forceClone) {
       return;
     }
-    String path = "instances." + id + ".";
     String worldName = config.getString(path + "world");
     if(worldName == null || worldName.isEmpty()) {
       // Fall back to the world stored in the arena locations (older configs)
@@ -127,7 +130,7 @@ public class ArenaRegistry extends PluginArenaRegistry {
     }
     String mapName = config.getString(path + "use-map", worldName);
     // ArenaWorldManager logs a warning itself when the map cannot be loaded
-    plugin.getArenaWorldManager().loadArenaWorld(id, worldName, mapName);
+    plugin.getArenaWorldManager().loadArenaWorld(id, worldName, mapName, forceClone);
   }
 
   /**

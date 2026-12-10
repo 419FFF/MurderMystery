@@ -135,26 +135,36 @@ public class ArenaWorldManager {
    * @return loaded world or null if it does not exist and could not be loaded
    */
   public World loadArenaWorld(String arenaId, String runtimeName, String mapName) {
+    return loadArenaWorld(arenaId, runtimeName, mapName, false);
+  }
+
+  /**
+   * @param forceClone true to clone the map even when world management is disabled or clone maps is off,
+   *                   used for generated arena copies such as infection arenas
+   * @see #loadArenaWorld(String, String, String)
+   */
+  public World loadArenaWorld(String arenaId, String runtimeName, String mapName, boolean forceClone) {
     String runtime = sanitize(runtimeName == null || runtimeName.isEmpty() ? arenaId : runtimeName);
     String map = sanitize(mapName == null || mapName.isEmpty() ? runtime : mapName);
 
     World loaded = Bukkit.getWorld(runtime);
     if(loaded != null) {
-      arenaWorlds.putIfAbsent(arenaId, new ArenaWorldData(runtime, map, false));
+      arenaWorlds.putIfAbsent(arenaId, new ArenaWorldData(runtime, map, !runtime.equals(map)));
       applyWorldSettings(loaded);
       return loaded;
     }
 
-    if(!enabled) {
+    if(!enabled && !forceClone) {
       return null;
     }
 
+    boolean clone = cloneMaps || forceClone;
     for(ArenaWorldAdapter adapter : adapters) {
       if(!adapter.exists(map)) {
         continue;
       }
       try {
-        World world = adapter.load(map, cloneMaps ? runtime : map);
+        World world = adapter.load(map, clone ? runtime : map);
         boolean cloned = !world.getName().equals(map);
         arenaWorlds.put(arenaId, new ArenaWorldData(world.getName(), map, cloned));
         plugin.getDebugger().debug("[Arena Worlds] Loaded arena {0} world {1} from map {2} using {3}",
@@ -180,7 +190,10 @@ public class ArenaWorldManager {
    */
   public void resetArenaWorld(Arena arena) {
     ArenaWorldData data = arenaWorlds.get(arena.getId());
-    if(!enabled || !resetAfterGame || shuttingDown || data == null) {
+    if(!resetAfterGame || shuttingDown || data == null) {
+      return;
+    }
+    if(!enabled && !data.isCloned()) {
       return;
     }
 
@@ -420,7 +433,7 @@ public class ArenaWorldManager {
   }
 
   private void reloadArenaWorld(Arena arena, ArenaWorldData data) {
-    World fresh = loadArenaWorld(arena.getId(), data.getRuntimeName(), data.getMapName());
+    World fresh = loadArenaWorld(arena.getId(), data.getRuntimeName(), data.getMapName(), data.isCloned());
     if(fresh == null) {
       plugin.getLogger().warning("[Arena Worlds] Arena " + arena.getId() + " world could not be reloaded, the arena stays disabled.");
       arena.setReady(false);
