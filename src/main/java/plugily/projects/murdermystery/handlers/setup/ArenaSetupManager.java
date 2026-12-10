@@ -529,6 +529,7 @@ public class ArenaSetupManager implements Listener {
     config.set(path(id, "world"), id);
     config.set(path(id, "use-map"), id);
     config.set(path(id, "group"), "default");
+    config.set(path(id, "gamemode"), "classic");
     config.set(path(id, "playerpermurderer"), 5);
     config.set(path(id, "playerperdetective"), 7);
     config.set(path(id, "spawngoldtime"), 5);
