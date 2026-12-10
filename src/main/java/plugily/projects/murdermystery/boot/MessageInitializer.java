@@ -27,6 +27,8 @@ public class MessageInitializer {
     getMessageManager().registerMessage("SCOREBOARD_ROLES_DETECTIVE", new Message("Scoreboard.Roles.Detective", ""));
     getMessageManager().registerMessage("SCOREBOARD_ROLES_MURDERER", new Message("Scoreboard.Roles.Murderer", ""));
     getMessageManager().registerMessage("SCOREBOARD_ROLES_INNOCENT", new Message("Scoreboard.Roles.Innocent", ""));
+    getMessageManager().registerMessage("SCOREBOARD_ROLES_INFECTED", new Message("Scoreboard.Roles.Infected", "&cInfected"));
+    getMessageManager().registerMessage("SCOREBOARD_ROLES_SURVIVOR", new Message("Scoreboard.Roles.Survivor", "&aSurvivor"));
     getMessageManager().registerMessage("SCOREBOARD_ROLES_DEAD", new Message("Scoreboard.Roles.Dead", ""));
     getMessageManager().registerMessage("SCOREBOARD_DETECTIVE_ALIVE", new Message("Scoreboard.Detective.Alive", ""));
     getMessageManager().registerMessage("SCOREBOARD_DETECTIVE_BOW_DROPPED", new Message("Scoreboard.Detective.Bow.Dropped", ""));
@@ -38,6 +40,8 @@ public class MessageInitializer {
     getMessageManager().registerMessage("IN_GAME_MESSAGES_GAME_END_PLACEHOLDERS_INNOCENT_KILLED_YOU", new Message("In-Game.Messages.Game-End.Placeholders.Innocent.Killed.You", ""));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_GAME_END_PLACEHOLDERS_INNOCENT_KILLED_WRONGLY", new Message("In-Game.Messages.Game-End.Placeholders.Innocent.Killed.All", ""));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_GAME_END_PLACEHOLDERS_NOBODY", new Message("In-Game.Messages.Game-End.Placeholders.Nobody", ""));
+    getMessageManager().registerMessage("IN_GAME_MESSAGES_GAME_END_PLACEHOLDERS_INFECTED_WIN", new Message("In-Game.Messages.Game-End.Placeholders.Infected.Win", "The infected have taken over."));
+    getMessageManager().registerMessage("IN_GAME_MESSAGES_GAME_END_PLACEHOLDERS_SURVIVORS_WIN", new Message("In-Game.Messages.Game-End.Placeholders.Survivors.Win", "The survivors wiped out the infection."));
 
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_ROLE_CHANCES_ACTION_BAR", new Message("In-Game.Messages.Arena.Chances.Action-Bar", ""));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_COOLDOWN", new Message("In-Game.Messages.Arena.Cooldown", ""));
@@ -57,6 +61,11 @@ public class MessageInitializer {
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_MURDERER", new Message("In-Game.Messages.Arena.Playing.Role.Murderer", ""));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_DETECTIVE", new Message("In-Game.Messages.Arena.Playing.Role.Detective", ""));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_INNOCENT", new Message("In-Game.Messages.Arena.Playing.Role.Innocent", ""));
+    getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_INFECTED", new Message("In-Game.Messages.Arena.Playing.Role.Infected", "5,20,5;ROLE | INFECTED;Spread the infection!"));
+    getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_SURVIVOR", new Message("In-Game.Messages.Arena.Playing.Role.Survivor", "5,20,5;ROLE | SURVIVOR;Gather gold and fight back!"));
+    getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_INFECTED_CONVERT", new Message("In-Game.Messages.Arena.Playing.Infected.Convert", "&c%player% has been infected!"));
+    getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_INFECTED_GROWTH", new Message("In-Game.Messages.Arena.Playing.Infected.Growth", "&cThe infected grow tougher. &7(%number% hearts, %value%% less damage)"));
+    getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_SHOP_BOUGHT", new Message("In-Game.Messages.Arena.Playing.Shop.Bought", "&aYou bought %value%."));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_SCORE_BONUS", new Message("In-Game.Messages.Arena.Playing.Score.Bonus", ""));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_SCORE_GOLD", new Message("In-Game.Messages.Arena.Playing.Score.Gold", ""));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_SCORE_ACTION_KILL_PLAYER", new Message("In-Game.Messages.Arena.Playing.Score.Action.Kill.Player", ""));

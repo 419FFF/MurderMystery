@@ -164,11 +164,27 @@ public class PlaceholderInitializer {
         }
         int innocents = 0;
         for(Player p : arena.getPlayersLeft()) {
-          if(!Role.isRole(Role.MURDERER, getUserManager().getUser(p))) {
+          if(!Role.isRole(Role.MURDERER, getUserManager().getUser(p)) && !Role.isRole(Role.INFECTED, getUserManager().getUser(p))) {
             innocents++;
           }
         }
         return Integer.toString(innocents);
+      }
+    });
+
+    getPlaceholderManager().registerPlaceholder(new Placeholder("survivor_size", Placeholder.PlaceholderType.ARENA, Placeholder.PlaceholderExecutor.ALL) {
+      @Override
+      public String getValue(Player player, IPluginArena arena) {
+        Arena pluginArena = getArenaRegistry().getArena(arena.getId());
+        return pluginArena == null ? null : Integer.toString(pluginArena.aliveSurvivors());
+      }
+    });
+
+    getPlaceholderManager().registerPlaceholder(new Placeholder("infected_size", Placeholder.PlaceholderType.ARENA, Placeholder.PlaceholderExecutor.ALL) {
+      @Override
+      public String getValue(Player player, IPluginArena arena) {
+        Arena pluginArena = getArenaRegistry().getArena(arena.getId());
+        return pluginArena == null ? null : Integer.toString(pluginArena.aliveInfected());
       }
     });
 
@@ -185,8 +201,12 @@ public class PlaceholderInitializer {
           role = new MessageBuilder("SCOREBOARD_ROLES_DEAD").asKey().build();
         } else if(Role.isRole(Role.MURDERER, user, arena)) {
           role = new MessageBuilder("SCOREBOARD_ROLES_MURDERER").asKey().build();
+        } else if(Role.isRole(Role.INFECTED, user, arena)) {
+          role = roleText("SCOREBOARD_ROLES_INFECTED", "&cInfected");
         } else if(Role.isRole(Role.ANY_DETECTIVE, user, arena)) {
           role = new MessageBuilder("SCOREBOARD_ROLES_DETECTIVE").asKey().build();
+        } else if(pluginArena.isInfection()) {
+          role = roleText("SCOREBOARD_ROLES_SURVIVOR", "&aSurvivor");
         } else {
           role = new MessageBuilder("SCOREBOARD_ROLES_INNOCENT").asKey().build();
         }
@@ -207,6 +227,15 @@ public class PlaceholderInitializer {
           return null;
         }
         String summaryEnding;
+
+        if(pluginArena.isInfection()) {
+          IUser summaryUser = getUserManager().getUser(player);
+          boolean infectedWon = pluginArena.aliveSurvivors() <= 0 && pluginArena.aliveInfected() > 0;
+          boolean infected = Role.isRole(Role.INFECTED, summaryUser, arena);
+          boolean alive = !pluginArena.isDeathPlayer(player) && !summaryUser.isSpectator();
+          boolean won = alive && infectedWon == infected;
+          return new MessageBuilder(won ? "IN_GAME_MESSAGES_GAME_END_PLACEHOLDERS_WIN" : "IN_GAME_MESSAGES_GAME_END_PLACEHOLDERS_LOSE").asKey().arena(pluginArena).build();
+        }
 
         if(pluginArena.getMurdererList().containsAll(pluginArena.getPlayersLeft())
             && pluginArena.getMurdererList().contains(player)) {
@@ -239,6 +268,16 @@ public class PlaceholderInitializer {
         }
         String summaryEnding;
 
+        if(pluginArena.isInfection()) {
+          boolean infectedWon = pluginArena.aliveSurvivors() <= 0 && pluginArena.aliveInfected() > 0;
+          String summaryKey = infectedWon ? "IN_GAME_MESSAGES_GAME_END_PLACEHOLDERS_INFECTED_WIN" : "IN_GAME_MESSAGES_GAME_END_PLACEHOLDERS_SURVIVORS_WIN";
+          summaryEnding = new MessageBuilder(summaryKey).asKey().arena(pluginArena).build();
+          if(summaryEnding == null || summaryEnding.contains("NOT_FOUND") || summaryEnding.contains("ERR_MESSAGE_")) {
+            summaryEnding = infectedWon ? "The infected have taken over." : "The survivors wiped out the infection.";
+          }
+          return summaryEnding;
+        }
+
         if(pluginArena.getMurdererList().containsAll(pluginArena.getPlayersLeft())) {
           summaryEnding = new MessageBuilder("IN_GAME_MESSAGES_GAME_END_PLACEHOLDERS_MURDERER_KILLED_ALL").asKey().arena(pluginArena).build();
         } else {
@@ -247,6 +286,14 @@ public class PlaceholderInitializer {
         return summaryEnding;
       }
     });
+  }
+
+  private String roleText(String key, String fallback) {
+    String text = new MessageBuilder(key).asKey().build();
+    if(text == null || text.contains("NOT_FOUND") || text.contains("ERR_MESSAGE_")) {
+      return fallback;
+    }
+    return text;
   }
 
   private PlaceholderManager getPlaceholderManager() {

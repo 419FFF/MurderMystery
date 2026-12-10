@@ -29,6 +29,7 @@ import plugily.projects.minigamesbox.classic.handlers.language.TitleBuilder;
 import plugily.projects.minigamesbox.classic.utils.actionbar.ActionBar;
 import plugily.projects.minigamesbox.classic.utils.version.VersionUtils;
 import plugily.projects.murdermystery.Main;
+import plugily.projects.murdermystery.arena.infection.InfectionGame;
 import plugily.projects.murdermystery.arena.managers.MapRestorerManager;
 import plugily.projects.murdermystery.arena.role.Role;
 import plugily.projects.murdermystery.arena.special.SpecialBlock;
@@ -90,9 +91,17 @@ public class ArenaManager extends PluginArenaManager {
 
     if(arena.getArenaState() == IArenaState.IN_GAME && !user.isSpectator()) {
       List<Player> playersLeft = arena.getPlayersLeft();
+      if(pluginArena.isInfection()) {
+        pluginArena.removeInfected(player);
+        InfectionGame.resetBody(player);
+      }
 
       if(playersLeft.size() > 1) {
-        if(playerHasMurdererRole) {
+        if(pluginArena.isInfection()) {
+          if(pluginArena.aliveInfected() <= 0 || pluginArena.aliveSurvivors() <= 0) {
+            stopGame(false, arena);
+          }
+        } else if(playerHasMurdererRole) {
           if(pluginArena.getMurdererList().isEmpty()) {
             List<Player> players = new ArrayList<>();
             for(Player gamePlayer : playersLeft) {
@@ -141,13 +150,25 @@ public class ArenaManager extends PluginArenaManager {
     if(pluginArena == null) {
       return;
     }
+    // stopGame can be triggered several times in a row (last player leaving, win checks, ...)
+    if(pluginArena.isRoundEnding()) {
+      return;
+    }
+    pluginArena.setRoundEnding(true);
     for(SpecialBlock specialBlock : pluginArena.getSpecialBlocks()) {
       if(specialBlock.getArmorStandHologram() != null) {
         specialBlock.getArmorStandHologram().delete();
       }
     }
     ((MapRestorerManager) pluginArena.getMapRestorerManager()).removeBowHolo();
-    boolean murderWon = arena.getPlayersLeft().size() == pluginArena.aliveMurderer();
+    if(pluginArena.isInfection()) {
+      for(Player player : arena.getPlayers()) {
+        InfectionGame.resetBody(player);
+      }
+    }
+    boolean murderWon = pluginArena.isInfection()
+      ? pluginArena.aliveSurvivors() <= 0 && pluginArena.aliveInfected() > 0
+      : arena.getPlayersLeft().size() == pluginArena.aliveMurderer();
     boolean timeRanOut = !murderWon && arena.getArenaState() == IArenaState.IN_GAME && arena.getTimer() <= 0;
     if(!quickStop) {
       // Award wins, tiered achievements and the slopCore network counters once per game
@@ -165,7 +186,9 @@ public class ArenaManager extends PluginArenaManager {
           pluginArena.adjustContributorValue(Role.MURDERER, user, plugin.getRandom().nextInt(10 * multiplicator));
           pluginArena.adjustContributorValue(Role.DETECTIVE, user, plugin.getRandom().nextInt(10 * multiplicator));
           if(!hasDeathRole) {
-            boolean hasMurdererRole = Role.isRole(Role.MURDERER, user, arena);
+            boolean hasMurdererRole = pluginArena.isInfection()
+              ? Role.isRole(Role.INFECTED, user, arena)
+              : Role.isRole(Role.MURDERER, user, arena);
             if(murderWon || !hasMurdererRole) {
               user.adjustStatistic("WINS", 1);
               plugin.getRewardsHandler().performReward(player, plugin.getRewardsHandler().getRewardType("WIN"));

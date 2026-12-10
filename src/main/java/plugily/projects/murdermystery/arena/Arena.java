@@ -62,6 +62,7 @@ public class Arena extends PluginArena {
   private final List<Player> deaths = new ArrayList<>();
   private final List<Player> detectives = new ArrayList<>();
   private final List<Player> murderers = new ArrayList<>();
+  private final List<Player> infected = new ArrayList<>();
   private final List<Item> goldSpawned = new ArrayList<>();
   private final List<Corpse> corpses = new ArrayList<>();
   private final List<Stand> stands = new ArrayList<>();
@@ -75,6 +76,10 @@ public class Arena extends PluginArena {
   private boolean murdererLocatorReceived;
   private boolean hideChances;
   private boolean goldVisuals = false;
+  private boolean roundEnding;
+  private ArenaGameMode gameMode = ArenaGameMode.CLASSIC;
+  private int infectionTier;
+  private double infectionDefense;
   private String group = "default";
   private String worldName = "";
   private final Map<CharacterType, Player> gameCharacters = new EnumMap<>(CharacterType.class);
@@ -136,6 +141,78 @@ public class Arena extends PluginArena {
 
   public void setHideChances(boolean hideChances) {
     this.hideChances = hideChances;
+  }
+
+  public ArenaGameMode getGameMode() {
+    return gameMode == null ? ArenaGameMode.CLASSIC : gameMode;
+  }
+
+  public void setGameMode(ArenaGameMode gameMode) {
+    this.gameMode = gameMode == null ? ArenaGameMode.CLASSIC : gameMode;
+  }
+
+  public boolean isInfection() {
+    return getGameMode() == ArenaGameMode.INFECTION;
+  }
+
+  public List<Player> getInfected() {
+    return infected;
+  }
+
+  public void addInfected(Player player) {
+    if(player != null && !infected.contains(player)) {
+      infected.add(player);
+    }
+  }
+
+  public void removeInfected(Player player) {
+    infected.remove(player);
+  }
+
+  public int aliveInfected() {
+    int alive = 0;
+    for(Player player : getPlayersLeft()) {
+      if(!infected.contains(player) || isDeathPlayer(player) || isSpectatorPlayer(player)) {
+        continue;
+      }
+      alive++;
+    }
+    return alive;
+  }
+
+  public int aliveSurvivors() {
+    int alive = 0;
+    for(Player player : getPlayersLeft()) {
+      if(infected.contains(player) || isDeathPlayer(player) || isSpectatorPlayer(player)) {
+        continue;
+      }
+      alive++;
+    }
+    return alive;
+  }
+
+  public int getInfectionTier() {
+    return infectionTier;
+  }
+
+  public void setInfectionTier(int infectionTier) {
+    this.infectionTier = Math.max(0, infectionTier);
+  }
+
+  public boolean isRoundEnding() {
+    return roundEnding;
+  }
+
+  public void setRoundEnding(boolean roundEnding) {
+    this.roundEnding = roundEnding;
+  }
+
+  public double getInfectionDefense() {
+    return infectionDefense;
+  }
+
+  public void setInfectionDefense(double infectionDefense) {
+    this.infectionDefense = infectionDefense;
   }
 
   /**

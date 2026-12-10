@@ -65,6 +65,7 @@ import plugily.projects.minigamesbox.classic.utils.version.xseries.inventory.XIn
 import plugily.projects.murdermystery.Main;
 import plugily.projects.murdermystery.api.events.game.MurderGameGetBowEvent;
 import plugily.projects.murdermystery.api.events.game.MurderGameGoldPickupEvent;
+import plugily.projects.murdermystery.arena.infection.InfectionGame;
 import plugily.projects.murdermystery.arena.managers.MapRestorerManager;
 import plugily.projects.murdermystery.arena.role.Role;
 import plugily.projects.murdermystery.arena.special.pray.PrayerRegistry;
@@ -218,6 +219,10 @@ public class ArenaEvents extends PluginArenaEvents {
     new MessageBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_SCORE_GOLD").asKey().player(player).arena(arena).sendPlayer();
     plugin.getRewardsHandler().performReward(player, plugin.getRewardsHandler().getRewardType("GOLD_PICKUP"));
 
+    if(arena.isInfection()) {
+      return;
+    }
+
     if(Role.isRole(Role.ANY_DETECTIVE, user, arena)) {
       ItemPosition.addItem(user, ItemPosition.ARROWS, new ItemStack(Material.ARROW, e.getItem().getItemStack().getAmount() * plugin.getConfig().getInt("Bow.Amount.Arrows.Detective", 3)));
       return;
@@ -278,6 +283,11 @@ public class ArenaEvents extends PluginArenaEvents {
     Player victim = (Player) e.getEntity();
     IUser userVictim = plugin.getUserManager().getUser(victim);
     if(!ArenaUtils.areInSameArena(attacker, victim)) {
+      return;
+    }
+    Arena meleeArena = plugin.getArenaRegistry().getArena(attacker);
+    if(meleeArena != null && meleeArena.isInfection()) {
+      InfectionGame.adjustHit(meleeArena, e, attacker, victim);
       return;
     }
     //we are killing player via damage() method so event can be cancelled safely, will work for detective damage murderer and others
@@ -360,6 +370,9 @@ public class ArenaEvents extends PluginArenaEvents {
     Player attacker = event.getPlayer();
     Arena arena = plugin.getArenaRegistry().getArena(attacker);
     if(arena == null || arena.getArenaState() != IArenaState.IN_GAME) {
+      return;
+    }
+    if(arena.isInfection()) {
       return;
     }
     IUser userAttacker = plugin.getUserManager().getUser(attacker);
@@ -459,6 +472,23 @@ public class ArenaEvents extends PluginArenaEvents {
     }
     Player attacker = (Player) ((Arrow) e.getDamager()).getShooter();
     IUser userAttacker = plugin.getUserManager().getUser(attacker);
+    Arena arrowArena = plugin.getArenaRegistry().getArena(attacker);
+    if(arrowArena != null && arrowArena.isInfection()) {
+      if(e.getEntityType() != EntityType.PLAYER) {
+        return;
+      }
+      Player infectedVictim = (Player) e.getEntity();
+      if(!ArenaUtils.areInSameArena(attacker, infectedVictim) || attacker.equals(infectedVictim)) {
+        e.setCancelled(true);
+        e.getDamager().remove();
+        return;
+      }
+      InfectionGame.adjustHit(arrowArena, e, attacker, infectedVictim);
+      if(e.isCancelled()) {
+        e.getDamager().remove();
+      }
+      return;
+    }
     if(plugin.getArenaRegistry().isInArena(attacker)) {
       e.setCancelled(true);
       e.getDamager().remove();
@@ -553,6 +583,15 @@ public class ArenaEvents extends PluginArenaEvents {
     ComplementAccessor.getComplement().setDeathMessage(e, "");
     e.getDrops().clear();
     e.setDroppedExp(0);
+    if(arena.isInfection() && InfectionGame.killedByInfected(arena, player, killer)) {
+      InfectionGame.queueRespawn(player, killer);
+      Bukkit.getScheduler().runTaskLater(plugin, () -> {
+        if(player.isOnline()) {
+          player.spigot().respawn();
+        }
+      }, 5L);
+      return;
+    }
     plugin.getCorpseHandler().spawnCorpse(player, arena, player.getKiller());
     XPotion.BLINDNESS.buildPotionEffect(3 * 20, 1).apply(player);
     if(arena.getArenaState() == IArenaState.STARTING) {
@@ -564,13 +603,18 @@ public class ArenaEvents extends PluginArenaEvents {
       user.setStatistic("LOCAL_GOLD", 0);
       return;
     }
-    if(Role.isRole(Role.MURDERER, user, arena)) {
+    if(arena.isInfection()) {
+      if(Role.isRole(Role.INFECTED, user, arena)) {
+        arena.removeInfected(player);
+        InfectionGame.resetBody(player);
+      }
+    } else if(Role.isRole(Role.MURDERER, user, arena)) {
       plugin.getAchievementManager().handleMurdererDeath(player, killer, arena);
     }
-    if(Role.isRole(Role.MURDERER, user, arena) && arena.lastAliveMurderer()) {
+    if(!arena.isInfection() && Role.isRole(Role.MURDERER, user, arena) && arena.lastAliveMurderer()) {
       ArenaUtils.onMurdererDeath(arena);
     }
-    if(Role.isRole(Role.ANY_DETECTIVE, user) && arena.lastAliveDetective()) {
+    if(!arena.isInfection() && Role.isRole(Role.ANY_DETECTIVE, user) && arena.lastAliveDetective()) {
       arena.setDetectiveDead(true);
       if(Role.isRole(Role.FAKE_DETECTIVE, user)) {
         arena.setCharacter(Arena.CharacterType.FAKE_DETECTIVE, null);
@@ -593,6 +637,9 @@ public class ArenaEvents extends PluginArenaEvents {
     if(arena.getArenaState() != IArenaState.ENDING && arena.getArenaState() != IArenaState.RESTARTING) {
       arena.addDeathPlayer(player);
     }
+    if(arena.isInfection() && arena.getArenaState() == IArenaState.IN_GAME) {
+      InfectionGame.checkWin(arena);
+    }
     //we must call it ticks later due to instant respawn bug
     Bukkit.getScheduler().runTaskLater(plugin, () -> {
       player.spigot().respawn();
@@ -609,6 +656,19 @@ public class ArenaEvents extends PluginArenaEvents {
     }
     if(arena.getArenaState() == IArenaState.STARTING || arena.getArenaState() == IArenaState.WAITING_FOR_PLAYERS) {
       event.setRespawnLocation(arena.getLobbyLocation());
+      return;
+    }
+    if(arena.isInfection() && InfectionGame.hasQueuedRespawn(player)) {
+      event.setRespawnLocation(InfectionGame.randomSpawn(arena, player));
+      Bukkit.getScheduler().runTask(plugin, () -> {
+        if(player.isOnline()) {
+          player.setAllowFlight(false);
+          player.setFlying(false);
+          player.setGameMode(GameMode.SURVIVAL);
+          VersionUtils.setCollidable(player, true);
+          InfectionGame.finishRespawn(arena, player);
+        }
+      });
       return;
     }
     if(arena.getArenaState() == IArenaState.RESTARTING) {
@@ -632,6 +692,9 @@ public class ArenaEvents extends PluginArenaEvents {
       player.setGameMode(GameMode.SURVIVAL);
       player.removePotionEffect(PotionEffectType.NIGHT_VISION);
       user.setStatistic("LOCAL_GOLD", 0);
+      if(arena.isInfection()) {
+        Bukkit.getScheduler().runTask(plugin, () -> InfectionGame.resetBody(player));
+      }
       plugin.getRewardsHandler().performReward(player, plugin.getRewardsHandler().getRewardType("PLAYER_DEATH"));
     }
   }

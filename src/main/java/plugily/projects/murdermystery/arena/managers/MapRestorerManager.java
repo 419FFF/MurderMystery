@@ -66,6 +66,9 @@ public class MapRestorerManager extends PluginMapRestorerManager {
     arena.getGameCharacters().clear();
     arena.getMurdererList().clear();
     arena.getDetectiveList().clear();
+    arena.getInfected().clear();
+    arena.setInfectionTier(0);
+    arena.setInfectionDefense(0.0);
     arena.getDeaths().clear();
     arena.setDetectiveDead(false);
     clearCorpses();

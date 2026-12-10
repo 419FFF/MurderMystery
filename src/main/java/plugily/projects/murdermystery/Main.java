@@ -117,6 +117,7 @@ public class Main extends PluginMain {
     Arena.init(this);
     ArenaUtils.init(this);
     new ArenaEvents(this);
+    new plugily.projects.murdermystery.arena.infection.InfectionShop(this);
     arenaManager = new ArenaManager(this);
     arenaRegistry.registerArenas();
     getSignManager().loadSigns();

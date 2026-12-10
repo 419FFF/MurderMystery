@@ -35,6 +35,7 @@ import plugily.projects.minigamesbox.classic.utils.version.xseries.XSound;
 import plugily.projects.murdermystery.api.events.game.MurderGameGoldSpawnEvent;
 import plugily.projects.murdermystery.arena.Arena;
 import plugily.projects.murdermystery.arena.ArenaUtils;
+import plugily.projects.murdermystery.arena.infection.InfectionGame;
 import plugily.projects.murdermystery.arena.role.Role;
 import plugily.projects.murdermystery.utils.ItemPosition;
 
@@ -53,6 +54,11 @@ public class InGameState extends PluginInGameState {
     }
 
     forceWorldPvp(pluginArena);
+
+    if(pluginArena.isInfection()) {
+      handleInfection(pluginArena);
+      return;
+    }
 
     // winner checks
     int inGameLimit = getPlugin().getConfig().getInt("Time-Manager.In-Game", -1);
@@ -76,6 +82,17 @@ public class InGameState extends PluginInGameState {
     if(pluginArena.getPlayersLeft().size() == pluginArena.aliveMurderer() + 1) {
       addMurdererSpeed(pluginArena);
     }
+    spawnGold(pluginArena);
+  }
+
+  private void handleInfection(Arena pluginArena) {
+    pluginArena.setTimer(pluginArena.incrementElapsedTime() + 1);
+    if(pluginArena.aliveSurvivors() <= 0 || pluginArena.aliveInfected() <= 0) {
+      getPlugin().getArenaManager().stopGame(false, pluginArena);
+      return;
+    }
+    InfectionGame.tick(pluginArena);
+    givePlayerSurviveReward(pluginArena);
     spawnGold(pluginArena);
   }
 
@@ -143,6 +160,16 @@ public class InGameState extends PluginInGameState {
   }
 
   private void spawnGold(Arena pluginArena) {
+    if(pluginArena.isInfection()) {
+      int interval = Math.max(1, getPlugin().getConfig().getInt("Infection.Gold-Interval", 2));
+      if(pluginArena.getSpawnGoldTimer() + 1 >= interval) {
+        spawnSomeGold(pluginArena);
+        pluginArena.setSpawnGoldTimer(0);
+      } else {
+        pluginArena.setSpawnGoldTimer(pluginArena.getSpawnGoldTimer() + 1);
+      }
+      return;
+    }
     //don't spawn it every time
     if(pluginArena.getSpawnGoldTimer() == pluginArena.getSpawnGoldTime()) {
       spawnSomeGold(pluginArena);

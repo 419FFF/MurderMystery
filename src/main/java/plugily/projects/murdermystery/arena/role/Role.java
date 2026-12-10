@@ -54,6 +54,10 @@ public enum Role {
    */
   MURDERER,
   /**
+   * Infected role of the infection gamemode
+   */
+  INFECTED,
+  /**
    * Spectator role, just look :D
    */
   SPECTATOR,
@@ -96,10 +100,12 @@ public enum Role {
         return player.equals(pluginArena.getCharacter(Arena.CharacterType.FAKE_DETECTIVE));
       case MURDERER:
         return pluginArena.isCharacterSet(Arena.CharacterType.MURDERER) && pluginArena.getMurdererList().contains(player);
+      case INFECTED:
+        return pluginArena.getInfected().contains(player);
       case ANY_DETECTIVE:
         return isRole(Role.DETECTIVE, user, arena) || isRole(Role.FAKE_DETECTIVE, user, arena);
       case INNOCENT:
-        return !isRole(Role.MURDERER, user, arena) && !isRole(Role.ANY_DETECTIVE, user, arena);
+        return !isRole(Role.MURDERER, user, arena) && !isRole(Role.ANY_DETECTIVE, user, arena) && !isRole(Role.INFECTED, user, arena);
       case DEATH:
         return pluginArena.isDeathPlayer(player);
       case SPECTATOR:

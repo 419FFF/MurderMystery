@@ -299,6 +299,28 @@ public class AchievementManager {
       return;
     }
     int remaining = arena.getPlayersLeft().size();
+    if(arena.isInfection()) {
+      for(Player player : new ArrayList<>(arena.getPlayersLeft())) {
+        IUser user = plugin.getUserManager().getUser(player);
+        boolean infected = Role.isRole(Role.INFECTED, user, arena);
+        if(murdererWon != infected) {
+          continue;
+        }
+        slop.noteWin(player);
+        if(infected) {
+          continue;
+        }
+        int innocentWins = addProgress(player, PROGRESS_INNOCENT_WINS, STAT_INNOCENT_WINS, 1);
+        unlockTiers(player, "mm.survivor", innocentWins, SURVIVOR_THRESHOLDS);
+        if(timeRanOut) {
+          unlock(player, MurderAchievement.CANT_TOUCH_THIS);
+        }
+        if(remaining <= 3) {
+          unlock(player, MurderAchievement.RUN_FORREST);
+        }
+      }
+      return;
+    }
     for(Player player : new ArrayList<>(arena.getPlayersLeft())) {
       IUser user = plugin.getUserManager().getUser(player);
       boolean isMurderer = Role.isRole(Role.MURDERER, user, arena);

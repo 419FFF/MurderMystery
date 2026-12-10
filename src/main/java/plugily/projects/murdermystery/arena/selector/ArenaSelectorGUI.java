@@ -182,6 +182,7 @@ public class ArenaSelectorGUI implements Listener {
       for(String line : config.getStringList(path + "Lore")) {
         lore.add(applyPlaceholders(arena, line));
       }
+      lore.add(colorize("&7Mode: &f" + arena.getGameMode().getDisplayName()));
       if(!lore.isEmpty()) {
         meta.setLore(lore);
       }
@@ -199,6 +200,7 @@ public class ArenaSelectorGUI implements Listener {
         .replace("%arena%", arena.getId())
         .replace("%map%", arena.getMapName())
         .replace("%group%", arena.getGroup())
+        .replace("%gamemode%", arena.getGameMode().getDisplayName())
         .replace("%players%", String.valueOf(arena.getPlayers().size()))
         .replace("%maxplayers%", String.valueOf(arena.getMaximumPlayers()))
         .replace("%status%", status));

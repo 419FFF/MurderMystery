@@ -32,6 +32,7 @@ import plugily.projects.minigamesbox.classic.utils.actionbar.ActionBar;
 import plugily.projects.minigamesbox.classic.utils.version.VersionUtils;
 import plugily.projects.murdermystery.arena.Arena;
 import plugily.projects.murdermystery.arena.ArenaUtils;
+import plugily.projects.murdermystery.arena.infection.InfectionGame;
 import plugily.projects.murdermystery.arena.role.Role;
 import plugily.projects.murdermystery.arena.special.pray.PrayerRegistry;
 import plugily.projects.murdermystery.utils.ItemPosition;
@@ -56,7 +57,7 @@ public class StartingState extends PluginStartingState {
       return;
     }
 
-    if(!pluginArena.isHideChances()) {
+    if(!pluginArena.isHideChances() && !pluginArena.isInfection()) {
       for(Player player : arena.getPlayersLeft()) {
         pluginArena.getPlugin().getActionBarManager().addActionBar(player, new ActionBar((new MessageBuilder("IN_GAME_MESSAGES_ARENA_ROLE_CHANCES_ACTION_BAR")).asKey().player(player).arena(pluginArena), ActionBar.ActionBarType.DISPLAY));
       }
@@ -69,6 +70,7 @@ public class StartingState extends PluginStartingState {
         return;
       }
       pluginArena.resetElapsedTime();
+      pluginArena.setRoundEnding(false);
       // Melee pvp is only enabled while the round is running, so lobby areas of
       // the arena world stay safe.
       ArenaUtils.setArenaPvp(pluginArena, true);
@@ -84,6 +86,13 @@ public class StartingState extends PluginStartingState {
       }
 
       Set<Player> playersToSet = new HashSet<>(arena.getPlayersLeft());
+
+      if(pluginArena.isInfection()) {
+        InfectionGame.assignRoles(pluginArena, playersToSet);
+        pluginArena.getSpecialBlocks().forEach(pluginArena::loadSpecialBlock);
+        pluginArena.getPlugin().getAchievementManager().handleGameStart(pluginArena);
+        return;
+      }
 
       getMaxRolesToSet(pluginArena);
 

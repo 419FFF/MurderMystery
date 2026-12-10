@@ -31,7 +31,7 @@ import plugily.projects.murdermystery.arena.role.Role;
 public enum ItemPosition {
 
   ARROWS(2, 2), BOW(0, 1), BOW_LOCATOR(4, 4), MURDERER_SWORD(1, 1), INNOCENTS_LOCATOR(4, 4), INFINITE_ARROWS(9, 9), GOLD_INGOTS(8, 8),
-  POTION(3, 3);
+  POTION(3, 3), INFECTED_STAR(1, 1), SHOP(7, 7);
 
   private final int murdererItemPosition;
   private final int otherRolesItemPosition;
@@ -50,7 +50,7 @@ public enum ItemPosition {
    * @param itemStack    itemstack to be added at itemPostion or set at itemPosition
    */
   public static void addItem(IUser user, ItemPosition itemPosition, ItemStack itemStack) {
-    int itemPos = Role.isRole(Role.MURDERER, user) ? itemPosition.getMurdererItemPosition()
+    int itemPos = usesMurdererHotbar(user) ? itemPosition.getMurdererItemPosition()
       : itemPosition.getOtherRolesItemPosition();
 
     if(itemPos < 0) {
@@ -77,11 +77,15 @@ public enum ItemPosition {
    * @param itemStack    itemstack to set at itemPosition
    */
   public static void setItem(IUser user, ItemPosition itemPosition, ItemStack itemStack) {
-    if(Role.isRole(Role.MURDERER, user)) {
+    if(usesMurdererHotbar(user)) {
       user.getPlayer().getInventory().setItem(itemPosition.getMurdererItemPosition(), itemStack);
     } else {
       user.getPlayer().getInventory().setItem(itemPosition.getOtherRolesItemPosition(), itemStack);
     }
+  }
+
+  private static boolean usesMurdererHotbar(IUser user) {
+    return Role.isRole(Role.MURDERER, user) || Role.isRole(Role.INFECTED, user);
   }
 
   public static void removeItem(IUser user, ItemStack itemStack) {

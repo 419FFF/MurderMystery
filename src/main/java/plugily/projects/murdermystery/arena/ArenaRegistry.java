@@ -85,6 +85,7 @@ public class ArenaRegistry extends PluginArenaRegistry {
     }
     // MiniGamesBox registers every arena through registerArena(String), which
     // prepares its world before validation, so no separate pass is needed here.
+    new ArenaModeSplitter(plugin).splitMissingModes();
     super.registerArenas();
   }
 
@@ -204,6 +205,7 @@ public class ArenaRegistry extends PluginArenaRegistry {
     arena.setWorldName(arenaWorld.getName());
     arena.setMapName(mapName);
     arena.setGroup(section.getString(path + "group", "default"));
+    arena.setGameMode(ArenaGameMode.parse(section.getString(path + "gamemode", "classic")));
 
     // MiniGamesBox defaults every missing location to the *main world* spawn. Never
     // let that leak into the arena world: read the waiting location from the config
@@ -373,6 +375,7 @@ public class ArenaRegistry extends PluginArenaRegistry {
    * @param id arena identifier
    */
   public void reloadArena(String id) {
+    List<String> created = new ArenaModeSplitter(plugin).splitMissingModes();
     Arena existing = getArena(id);
     FileConfiguration config = ConfigUtils.getConfig(plugin, "arenas");
     ConfigurationSection section = config.getConfigurationSection("instances");
@@ -381,6 +384,7 @@ public class ArenaRegistry extends PluginArenaRegistry {
     }
     if(existing == null) {
       registerArena(id.toLowerCase(Locale.ENGLISH));
+      registerCreated(created);
       return;
     }
 
@@ -400,15 +404,32 @@ public class ArenaRegistry extends PluginArenaRegistry {
       section.set(id + ".isdone", false);
     }
     ConfigUtils.saveConfig(plugin, config, "arenas");
+    registerCreated(created);
+  }
+
+  private void registerCreated(List<String> created) {
+    for(String createdId : created) {
+      if(getArena(createdId) == null) {
+        registerArena(createdId.toLowerCase(Locale.ENGLISH));
+      }
+    }
   }
 
   /**
-   * @param group map selector group, "default" for all arenas
+   * @param group map selector group, "default" for all arenas, or a game mode (classic, infection)
    * @return arenas of the group sorted by state and player amount
    */
   public List<Arena> getSortedArenas(String group) {
+    boolean modeFilter = group != null && (group.equalsIgnoreCase("classic") || group.equalsIgnoreCase("infection"));
+    ArenaGameMode mode = modeFilter ? ArenaGameMode.parse(group) : null;
     List<Arena> arenas = new ArrayList<>();
     for(Arena arena : getPluginArenas()) {
+      if(modeFilter) {
+        if(arena.getGameMode() == mode) {
+          arenas.add(arena);
+        }
+        continue;
+      }
       if(group == null || group.isEmpty() || group.equalsIgnoreCase("default") || group.equalsIgnoreCase(arena.getGroup())) {
         arenas.add(arena);
       }
