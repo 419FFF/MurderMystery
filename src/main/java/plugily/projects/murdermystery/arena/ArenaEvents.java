@@ -132,6 +132,11 @@ public class ArenaEvents extends PluginArenaEvents {
   }
 
   @EventHandler
+  public void onMeleeTrackerQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+    lastMeleeDamage.remove(event.getPlayer().getUniqueId());
+  }
+
+  @EventHandler
   public void onArrowPickup(PlugilyPlayerPickupArrow e) {
     if(plugin.getArenaRegistry().isInArena(e.getPlayer())) {
       e.getItem().remove();

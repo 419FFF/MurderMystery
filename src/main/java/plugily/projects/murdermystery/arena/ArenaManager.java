@@ -75,6 +75,7 @@ public class ArenaManager extends PluginArenaManager {
     }
     super.leaveAttempt(player, arena);
     InfectionGame.clearQueuedRespawn(player);
+    plugin.getSwordSkinManager().removeMurdererSword(player);
     if(pluginArena.isDeathPlayer(player)) {
       pluginArena.removeDeathPlayer(player);
     }
@@ -156,6 +157,9 @@ public class ArenaManager extends PluginArenaManager {
       return;
     }
     pluginArena.setRoundEnding(true);
+    for(Player roundPlayer : arena.getPlayers()) {
+      plugin.getSwordSkinManager().removeMurdererSword(roundPlayer);
+    }
     for(SpecialBlock specialBlock : pluginArena.getSpecialBlocks()) {
       if(specialBlock.getArmorStandHologram() != null) {
         specialBlock.getArmorStandHologram().delete();
