@@ -608,10 +608,13 @@ public class ArenaEvents extends PluginArenaEvents {
       user.setStatistic("LOCAL_GOLD", 0);
       return;
     }
+    boolean infectedDeath = false;
     if(arena.isInfection()) {
       if(Role.isRole(Role.INFECTED, user, arena)) {
+        infectedDeath = true;
         arena.removeInfected(player);
         InfectionGame.resetBody(player);
+        new MessageBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_INFECTED_DEATH").asKey().player(player).arena(arena).sendArena();
       }
     } else if(Role.isRole(Role.MURDERER, user, arena)) {
       plugin.getAchievementManager().handleMurdererDeath(player, killer, arena);
@@ -635,7 +638,8 @@ public class ArenaEvents extends PluginArenaEvents {
     player.setAllowFlight(true);
     player.setFlying(true);
     player.getInventory().clear();
-    if(plugin.getConfigPreferences().getOption("HIDE_DEATH")) {
+    // an infected player already got its own death message above
+    if(!infectedDeath && plugin.getConfigPreferences().getOption("HIDE_DEATH")) {
       new MessageBuilder(MessageBuilder.ActionType.DEATH).player(player).arena(arena).sendArena();
     }
 

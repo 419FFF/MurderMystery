@@ -62,6 +62,7 @@ public class MessageInitializer {
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_DETECTIVE", new Message("In-Game.Messages.Arena.Playing.Role.Detective", ""));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_INNOCENT", new Message("In-Game.Messages.Arena.Playing.Role.Innocent", ""));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_INFECTED", new Message("In-Game.Messages.Arena.Playing.Role.Infected", "5,20,5;ROLE | INFECTED;Spread the infection!"));
+    getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_INFECTED_DEATH", new Message("In-Game.Messages.Arena.Playing.Infected.Death", "&c%player% the infected has been slain!"));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_SURVIVOR", new Message("In-Game.Messages.Arena.Playing.Role.Survivor", "5,20,5;ROLE | SURVIVOR;Gather gold and fight back!"));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_INFECTED_CONVERT", new Message("In-Game.Messages.Arena.Playing.Infected.Convert", "&c%player% has been infected!"));
     getMessageManager().registerMessage("IN_GAME_MESSAGES_ARENA_PLAYING_INFECTED_GROWTH", new Message("In-Game.Messages.Arena.Playing.Infected.Growth", "&cThe infected grow tougher. &7(%number% hearts, %value%% less damage)"));
