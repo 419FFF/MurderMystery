@@ -74,6 +74,7 @@ public class ArenaManager extends PluginArenaManager {
       return;
     }
     super.leaveAttempt(player, arena);
+    InfectionGame.clearQueuedRespawn(player);
     if(pluginArena.isDeathPlayer(player)) {
       pluginArena.removeDeathPlayer(player);
     }
@@ -163,6 +164,7 @@ public class ArenaManager extends PluginArenaManager {
     ((MapRestorerManager) pluginArena.getMapRestorerManager()).removeBowHolo();
     if(pluginArena.isInfection()) {
       for(Player player : arena.getPlayers()) {
+        InfectionGame.clearQueuedRespawn(player);
         InfectionGame.resetBody(player);
       }
     }

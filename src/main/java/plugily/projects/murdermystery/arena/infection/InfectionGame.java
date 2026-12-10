@@ -171,6 +171,18 @@ public final class InfectionGame {
         RESPAWNS.put(victim.getUniqueId(), new InfectedRespawn(InfectionGame.countGold(victim), killer == null ? null : killer.getUniqueId()));
     }
 
+    /**
+     * Drops a pending infection respawn, for example when the player leaves or the round ends
+     * before the respawn finished. Otherwise the stale entry would convert the player on a later death.
+     *
+     * @param player player to clear
+     */
+    public static void clearQueuedRespawn(Player player) {
+        if (player != null) {
+            RESPAWNS.remove(player.getUniqueId());
+        }
+    }
+
     public static boolean hasQueuedRespawn(Player player) {
         return player != null && RESPAWNS.containsKey(player.getUniqueId());
     }
