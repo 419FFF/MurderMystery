@@ -155,6 +155,20 @@ public class Arena extends PluginArena {
     return getGameMode() == ArenaGameMode.INFECTION;
   }
 
+  /**
+   * One player per role the mode needs: murderer, detective and an innocent for classic,
+   * the infected and a survivor for infection. MiniGamesBox resets the configured minimum to 1
+   * after every round when the arena config does not set it, so the mode minimum is enforced
+   * here and can only be raised by the configured value, never lowered.
+   *
+   * @return players needed before the countdown may start
+   */
+  @Override
+  public int getMinimumPlayers() {
+    int modeMinimum = isInfection() ? 2 : 3;
+    return Math.max(super.getMinimumPlayers(), modeMinimum);
+  }
+
   public List<Player> getInfected() {
     return infected;
   }
