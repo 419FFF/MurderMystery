@@ -510,7 +510,7 @@ public final class InfectionGame {
     }
 
     private static float walkSpeed(Arena arena) {
-        double multiplier = arena.getPlugin().getConfig().getDouble("Infection.Speed", 1.55);
+        double multiplier = arena.getPlugin().getConfig().getDouble("Infection.Speed", 1.35);
         float speed = (float)(0.2 * multiplier);
         if (speed < 0.05f) {
             return 0.05f;
