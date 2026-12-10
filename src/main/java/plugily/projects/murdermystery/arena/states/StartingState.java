@@ -34,6 +34,7 @@ import plugily.projects.murdermystery.arena.Arena;
 import plugily.projects.murdermystery.arena.ArenaUtils;
 import plugily.projects.murdermystery.arena.infection.InfectionGame;
 import plugily.projects.murdermystery.arena.role.Role;
+import plugily.projects.murdermystery.arena.role.RoleHistory;
 import plugily.projects.murdermystery.arena.special.pray.PrayerRegistry;
 import plugily.projects.murdermystery.utils.ItemPosition;
 
@@ -100,6 +101,7 @@ public class StartingState extends PluginStartingState {
       addRole(pluginArena, Role.DETECTIVE, playersToSet);
 
       for(Player player : playersToSet) {
+        RoleHistory.record(player.getUniqueId(), null);
         new TitleBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_INNOCENT").asKey().player(player).arena(pluginArena).sendPlayer();
       }
 
@@ -117,6 +119,18 @@ public class StartingState extends PluginStartingState {
 
     List<IUser> chancesRanking = getPlugin().getUserManager().getUsers(arena).stream().filter(user -> playersToSet.contains(user.getPlayer())).sorted(Comparator.comparingInt(user -> arena.getContributorValue(role, user))).collect(Collectors.toList());
     Collections.reverse(chancesRanking);
+    // nobody gets the same special role twice in a row, repeats only fill up missing slots
+    List<IUser> fresh = new ArrayList<>();
+    List<IUser> repeating = new ArrayList<>();
+    for(IUser user : chancesRanking) {
+      if(RoleHistory.repeats(user.getPlayer().getUniqueId(), role)) {
+        repeating.add(user);
+      } else {
+        fresh.add(user);
+      }
+    }
+    fresh.addAll(repeating);
+    chancesRanking = fresh;
     List<Player> chancesPlayer = new ArrayList<>();
     for(IUser user : chancesRanking) {
       chancesPlayer.add(user.getPlayer());
@@ -133,6 +147,7 @@ public class StartingState extends PluginStartingState {
       Player userPlayer = user.getPlayer();
       arena.setCharacter(role, userPlayer);
       arena.resetContributorValue(role, user);
+      RoleHistory.record(userPlayer.getUniqueId(), role);
       playersToSet.remove(userPlayer);
       new TitleBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_" + roleName).asKey().arena(arena).player(userPlayer).sendPlayer();
       if(role == Role.MURDERER) {
@@ -149,6 +164,9 @@ public class StartingState extends PluginStartingState {
   }
 
   private void getMaxRolesToSet(Arena arena) {
+    // the counts live on this state and survive between rounds, always start from the minimum
+    maxmurderer = 1;
+    maxdetectives = 1;
     int playersSize = arena.getPlayersLeft().size();
     arena.getPlugin().getDebugger().debug("Before: Arena: {0} | Detectives = {1}, Murders = {2}, Players = {3} | Configured: Detectives = {4}, Murders = {5}", arena.getId(), maxdetectives, maxmurderer, playersSize, arena.getArenaOption("DETECTIVE_DIVIDER"), arena.getArenaOption("MURDERER_DIVIDER"));
     if(arena.getArenaOption("MURDERER_DIVIDER") > 1 && playersSize > arena.getArenaOption("MURDERER_DIVIDER")) {

@@ -32,6 +32,9 @@ permissions:
   murdermystery.command.roleselector:
     description: Allows opening the role pass menu
     default: true
+  murdermystery.playagain:
+    description: Allows queueing for another game after being eliminated
+    default: true
   murdermystery.achievements:
     description: Allows viewing MurderMystery achievement progress
     default: true

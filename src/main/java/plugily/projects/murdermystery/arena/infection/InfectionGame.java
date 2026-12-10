@@ -44,6 +44,7 @@ import plugily.projects.murdermystery.Main;
 import plugily.projects.murdermystery.arena.Arena;
 import plugily.projects.murdermystery.arena.ArenaUtils;
 import plugily.projects.murdermystery.arena.role.Role;
+import plugily.projects.murdermystery.arena.role.RoleHistory;
 import plugily.projects.minigamesbox.api.arena.IArenaState;
 import plugily.projects.minigamesbox.api.user.IUser;
 import plugily.projects.minigamesbox.classic.handlers.language.MessageBuilder;
@@ -66,9 +67,20 @@ public final class InfectionGame {
         if (ranking.isEmpty()) {
             return;
         }
-        Player infected = ((IUser)ranking.get(0)).getPlayer();
+        // like the murderer, nobody starts as the infected twice in a row when someone else can
+        IUser chosen = (IUser)ranking.get(0);
+        for (Object candidate : ranking) {
+            if (!RoleHistory.repeats(((IUser)candidate).getPlayer().getUniqueId(), Role.MURDERER)) {
+                chosen = (IUser)candidate;
+                break;
+            }
+        }
+        Player infected = chosen.getPlayer();
+        for (Player roundPlayer : players) {
+            RoleHistory.record(roundPlayer.getUniqueId(), roundPlayer.equals(infected) ? Role.MURDERER : null);
+        }
         arena.addInfected(infected);
-        arena.resetContributorValue(Role.MURDERER, (IUser)ranking.get(0));
+        arena.resetContributorValue(Role.MURDERER, chosen);
         players.remove(infected);
         new TitleBuilder("IN_GAME_MESSAGES_ARENA_PLAYING_ROLE_INFECTED").asKey().player(infected).arena(arena).sendPlayer();
         for (Player player : players) {

@@ -653,6 +653,9 @@ public class ArenaEvents extends PluginArenaEvents {
     Bukkit.getScheduler().runTaskLater(plugin, () -> {
       player.spigot().respawn();
       plugin.getSpecialItemManager().addSpecialItemsOfStage(player, SpecialItem.DisplayStage.SPECTATOR);
+      if(plugin.getArenaRegistry().getArena(player) != null) {
+        plugin.getPlayAgainManager().giveItem(player);
+      }
     }, 5);
   }
 

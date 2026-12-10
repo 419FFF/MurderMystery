@@ -57,6 +57,7 @@ public class Main extends PluginMain {
   private ArenaSetupManager arenaSetupManager;
   private AchievementManager achievementManager;
   private LobbyManager lobbyManager;
+  private plugily.projects.murdermystery.arena.PlayAgainManager playAgainManager;
   private WeatherHandler weatherHandler;
   private ArgumentsRegistry argumentsRegistry;
   private LastWordsManager lastWordsManager;
@@ -119,6 +120,8 @@ public class Main extends PluginMain {
     new ArenaEvents(this);
     new plugily.projects.murdermystery.arena.infection.InfectionShop(this);
     arenaManager = new ArenaManager(this);
+    playAgainManager = new plugily.projects.murdermystery.arena.PlayAgainManager(this);
+    new plugily.projects.murdermystery.handlers.lobby.LobbyItemListener(this);
     arenaRegistry.registerArenas();
     getSignManager().loadSigns();
     getSignManager().updateSigns();
@@ -165,6 +168,10 @@ public class Main extends PluginMain {
   @Override
   public ArenaManager getArenaManager() {
     return arenaManager;
+  }
+
+  public plugily.projects.murdermystery.arena.PlayAgainManager getPlayAgainManager() {
+    return playAgainManager;
   }
 
   public ArenaWorldManager getArenaWorldManager() {

@@ -28,6 +28,7 @@ import plugily.projects.murdermystery.commands.arguments.admin.arena.SetupArenaA
 import plugily.projects.murdermystery.commands.arguments.admin.arena.SpecialBlockRemoverArgument;
 import plugily.projects.murdermystery.commands.arguments.game.AchievementsArgument;
 import plugily.projects.murdermystery.commands.arguments.game.ArenaSelectorArgument;
+import plugily.projects.murdermystery.commands.arguments.game.PlayAgainArgument;
 import plugily.projects.murdermystery.commands.arguments.game.RoleSelectorArgument;
 
 import java.util.List;
@@ -58,6 +59,7 @@ public class ArgumentsRegistry extends PluginArgumentsRegistry {
     //register basic arugments
     new ArenaSelectorArgument(this);
     new AchievementsArgument(this);
+    new PlayAgainArgument(this);
     new RoleSelectorArgument(this);
 
     //register admin related arguments
