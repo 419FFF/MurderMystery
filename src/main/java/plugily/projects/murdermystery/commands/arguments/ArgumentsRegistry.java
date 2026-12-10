@@ -22,6 +22,7 @@ import plugily.projects.minigamesbox.classic.commands.arguments.PluginArgumentsR
 import plugily.projects.minigamesbox.classic.commands.arguments.data.CommandArgument;
 import plugily.projects.murdermystery.Main;
 import plugily.projects.murdermystery.commands.arguments.admin.RolePassArgument;
+import plugily.projects.murdermystery.commands.arguments.admin.arena.GracefulReloadArgument;
 import plugily.projects.murdermystery.commands.arguments.admin.arena.SetLobbyArgument;
 import plugily.projects.murdermystery.commands.arguments.admin.arena.SetupArenaArgument;
 import plugily.projects.murdermystery.commands.arguments.admin.arena.SpecialBlockRemoverArgument;
@@ -46,6 +47,13 @@ public class ArgumentsRegistry extends PluginArgumentsRegistry {
     if(mainArguments != null) {
       mainArguments.removeIf(argument -> argument.getArgumentName().equalsIgnoreCase("arenas"));
     }
+    // Remove the MiniGamesBox reload (it stops every arena), the graceful reload replaces it
+    for(String command : new String[]{plugin.getPluginNamePrefixLong(), plugin.getCommandAdminPrefixLong()}) {
+      List<CommandArgument> arguments = getMappedArguments().get(command);
+      if(arguments != null) {
+        arguments.removeIf(argument -> argument.getArgumentName().equalsIgnoreCase("reload"));
+      }
+    }
 
     //register basic arugments
     new ArenaSelectorArgument(this);
@@ -55,6 +63,7 @@ public class ArgumentsRegistry extends PluginArgumentsRegistry {
     //register admin related arguments
     new SetupArenaArgument(this);
     new SetLobbyArgument(this);
+    new GracefulReloadArgument(this);
     new SpecialBlockRemoverArgument(this);
     new RolePassArgument(this);
   }
