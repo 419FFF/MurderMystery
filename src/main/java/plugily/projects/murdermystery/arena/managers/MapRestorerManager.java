@@ -42,6 +42,19 @@ public class MapRestorerManager extends PluginMapRestorerManager {
   public void fullyRestoreArena() {
     cleanUpArena();
     super.fullyRestoreArena();
+    // MiniGamesBox resets the arena options to their defaults on restore, re-apply
+    // the per arena values from arenas.yml.
+    reloadArenaOptions();
+    // Reload the arena world so blocks, chests and entities are fully reset.
+    arena.getPlugin().getArenaWorldManager().resetArenaWorld(arena);
+  }
+
+  private void reloadArenaOptions() {
+    org.bukkit.configuration.file.FileConfiguration config =
+        plugily.projects.minigamesbox.classic.utils.configuration.ConfigUtils.getConfig(arena.getPlugin(), "arenas");
+    String path = "instances." + arena.getId() + ".";
+    arena.setArenaOption("MURDERER_DIVIDER", config.getInt(path + "playerpermurderer", 5));
+    arena.setArenaOption("DETECTIVE_DIVIDER", config.getInt(path + "playerperdetective", 7));
   }
 
 

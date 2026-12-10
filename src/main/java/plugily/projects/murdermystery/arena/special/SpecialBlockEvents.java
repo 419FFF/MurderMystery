@@ -63,7 +63,7 @@ public class SpecialBlockEvents implements Listener {
     if(event.getClickedBlock() == null)
       return;
 
-    if(ServerVersion.Version.isCurrentEqualOrHigher(ServerVersion.Version.v1_11) && event.getHand() == org.bukkit.inventory.EquipmentSlot.OFF_HAND) {
+    if(isOffHand(event)) {
       return;
     }
 
@@ -200,6 +200,23 @@ public class SpecialBlockEvents implements Listener {
         event.getPlayer().addPotionEffect(potion.getPotionEffect());
         return;
       }
+    }
+  }
+
+  /**
+   * Checks whether the interaction was made with the off hand. The off hand does
+   * not exist on 1.8, therefore the hand is read with reflection so this plugin
+   * still compiles against the 1.8.8 API.
+   *
+   * @param event interact event
+   * @return true if the off hand was used
+   */
+  private boolean isOffHand(PlayerInteractEvent event) {
+    try {
+      Object hand = PlayerInteractEvent.class.getMethod("getHand").invoke(event);
+      return hand != null && "OFF_HAND".equals(hand.toString());
+    } catch(Exception ignored) {
+      return false;
     }
   }
 

@@ -64,6 +64,14 @@ public class StartingState extends PluginStartingState {
 
     if(arena.getTimer() == 0 || arena.isForceStart()) {
       int size = pluginArena.getPlayerSpawnPoints().size();
+      if(size == 0) {
+        getPlugin().getArenaManager().stopGame(true, pluginArena);
+        return;
+      }
+      pluginArena.resetElapsedTime();
+      // Melee pvp is only enabled while the round is running, so lobby areas of
+      // the arena world stay safe.
+      ArenaUtils.setArenaPvp(pluginArena, true);
       for(Player player : arena.getPlayersLeft()) {
         VersionUtils.teleport(player, pluginArena.getPlayerSpawnPoints().get(getPlugin().getRandom().nextInt(size)));
         IUser user = arena.getPlugin().getUserManager().getUser(player);
@@ -90,6 +98,8 @@ public class StartingState extends PluginStartingState {
 
       // Load and append special blocks hologram
       pluginArena.getSpecialBlocks().forEach(pluginArena::loadSpecialBlock);
+      // Roles are assigned now, report the game start to the achievement manager
+      pluginArena.getPlugin().getAchievementManager().handleGameStart(pluginArena);
     }
   }
 
@@ -105,6 +115,10 @@ public class StartingState extends PluginStartingState {
     getPlugin().getDebugger().debug("Arena {0} | Role add {1} | List {2}", arena.getId(), roleName, chancesPlayer);
 
     int amount = role == Role.MURDERER ? maxmurderer : maxdetectives;
+    if(chancesRanking.isEmpty()) {
+      return;
+    }
+    amount = Math.min(amount, chancesRanking.size());
     for(int i = 0; i < amount; i++) {
       IUser user = chancesRanking.get(i);
       Player userPlayer = user.getPlayer();

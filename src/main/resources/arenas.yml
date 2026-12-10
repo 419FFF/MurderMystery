@@ -1,12 +1,28 @@
+# MurderMystery arena configuration.
+#
+# Setup: use /mma setuparena <arena> to create/load the world and open the setup GUI.
+# Or copy an arena template folder into the server directory and run
+# /mma setuparena <template>.
+#
+# world:    world the arena runs in. It is created (void) or copied/cloned from
+#           use-map when it does not exist yet. Default: arena id.
+# use-map:  map template to load the arena from (slime world or world folder).
+#           Default: the arena world name. Set it to a template name to allow
+#           multiple arenas to use the same map.
+# group:    group used by the arena/map selector (/mm arenas <group>).
+
 instances:
   default:
     lobbylocation: world,364.0,63.0,-72.0,0.0,0.0
     startlocation: world,364.0,63.0,-72.0,0.0,0.0
     endlocation: world,364.0,63.0,-72.0,0.0,0.0
+    spectatorlocation: world,364.0,63.0,-72.0,0.0,0.0
     minimumplayers: 2
     maximumplayers: 10
     mapname: mapname
     world: worldname
+    use-map: mapname
+    group: default
     signs: [ ]
     isdone: false
     playerspawnpoints:
@@ -15,9 +31,12 @@ instances:
       - world,364.0,63.0,-72.0,0.0,0.0
     mystery-cauldrons:
       - world,364.0,63.0,-72.0,0.0,0.0
+    confessionals: [ ]
     playerpermurderer: 5
     playerperdetective: 7
+    spawngoldtime: 5
     goldvisuals: false
+    hidechances: false
 
 # Don't edit it. But who's stopping you? It's your server!
 # Really, don't edit ;p

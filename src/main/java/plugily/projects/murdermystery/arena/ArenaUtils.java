@@ -21,6 +21,7 @@ package plugily.projects.murdermystery.arena;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -152,6 +153,35 @@ public class ArenaUtils extends PluginArenaUtils {
       }
       VersionUtils.updateNameTagsVisibility(
         p, players, "MMHide", arena.getArenaState() != IArenaState.IN_GAME);
+    }
+  }
+
+  /**
+   * Resolves the world of an arena from its start location or first spawn point.
+   *
+   * @param arena arena to resolve
+   * @return arena world or null when the arena has no locations yet
+   */
+  public static World getArenaWorld(Arena arena) {
+    World world = arena.getStartLocation() == null ? null : arena.getStartLocation().getWorld();
+    if(world == null && !arena.getPlayerSpawnPoints().isEmpty()) {
+      world = arena.getPlayerSpawnPoints().get(0).getWorld();
+    }
+    return world;
+  }
+
+  /**
+   * Enables or disables melee pvp in the arena world. 1.8 only fires player melee
+   * damage events while the world pvp flag is enabled, so it is turned on for a
+   * round and off again while players are waiting in the lobby.
+   *
+   * @param arena arena to update
+   * @param pvp   new pvp state
+   */
+  public static void setArenaPvp(Arena arena, boolean pvp) {
+    World world = getArenaWorld(arena);
+    if(world != null && world.getPVP() != pvp) {
+      world.setPVP(pvp);
     }
   }
 

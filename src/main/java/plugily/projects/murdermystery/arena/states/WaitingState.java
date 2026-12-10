@@ -1,11 +1,14 @@
 package plugily.projects.murdermystery.arena.states;
 
-import org.bukkit.configuration.file.FileConfiguration;
 import plugily.projects.minigamesbox.classic.arena.PluginArena;
 import plugily.projects.minigamesbox.classic.arena.states.PluginWaitingState;
-import plugily.projects.minigamesbox.classic.utils.configuration.ConfigUtils;
 import plugily.projects.murdermystery.arena.Arena;
+import plugily.projects.murdermystery.arena.ArenaUtils;
 
+/**
+ * Waiting lobby state. Arena values are loaded by {@link plugily.projects.murdermystery.arena.ArenaRegistry}
+ * when the arena is registered or reloaded, so no file access is needed here.
+ */
 public class WaitingState extends PluginWaitingState {
 
   @Override
@@ -15,10 +18,7 @@ public class WaitingState extends PluginWaitingState {
     if(pluginArena == null) {
       return;
     }
-    if(arena.getTimer() <= 0) {
-      FileConfiguration config =
-        ConfigUtils.getConfig(getPlugin(), "arenas");
-      pluginArena.setGoldVisuals(config.getBoolean(pluginArena.getId() + ".goldvisuals"));
-    }
+    //players are only waiting here, melee pvp is enabled when the round starts
+    ArenaUtils.setArenaPvp(pluginArena, false);
   }
 }

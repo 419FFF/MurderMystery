@@ -24,16 +24,23 @@ import plugily.projects.minigamesbox.classic.handlers.setup.SetupInventory;
 import plugily.projects.minigamesbox.classic.handlers.setup.categories.PluginSetupCategoryManager;
 import plugily.projects.minigamesbox.classic.utils.services.metrics.Metrics;
 import plugily.projects.murdermystery.arena.*;
+import plugily.projects.murdermystery.arena.selector.ArenaSelectorGUI;
 import plugily.projects.murdermystery.arena.special.SpecialBlockEvents;
 import plugily.projects.murdermystery.arena.special.mysterypotion.MysteryPotionRegistry;
 import plugily.projects.murdermystery.arena.special.pray.PrayerRegistry;
+import plugily.projects.murdermystery.arena.world.ArenaWorldManager;
 import plugily.projects.murdermystery.boot.AdditionalValueInitializer;
 import plugily.projects.murdermystery.boot.MessageInitializer;
 import plugily.projects.murdermystery.boot.PlaceholderInitializer;
 import plugily.projects.murdermystery.commands.arguments.ArgumentsRegistry;
 import plugily.projects.murdermystery.events.PluginEvents;
 import plugily.projects.murdermystery.handlers.CorpseHandler;
+import plugily.projects.murdermystery.handlers.achievements.AchievementManager;
 import plugily.projects.murdermystery.handlers.lastwords.LastWordsManager;
+import plugily.projects.murdermystery.handlers.lobby.LobbyListener;
+import plugily.projects.murdermystery.handlers.lobby.LobbyManager;
+import plugily.projects.murdermystery.handlers.weather.WeatherHandler;
+import plugily.projects.murdermystery.handlers.setup.ArenaSetupManager;
 import plugily.projects.murdermystery.handlers.setup.SetupCategoryManager;
 import plugily.projects.murdermystery.handlers.skins.sword.SwordSkinManager;
 import plugily.projects.murdermystery.handlers.trails.BowTrailsHandler;
@@ -45,6 +52,12 @@ import plugily.projects.murdermystery.handlers.trails.TrailsManager;
 public class Main extends PluginMain {
   private ArenaRegistry arenaRegistry;
   private ArenaManager arenaManager;
+  private ArenaWorldManager arenaWorldManager;
+  private ArenaSelectorGUI arenaSelectorGUI;
+  private ArenaSetupManager arenaSetupManager;
+  private AchievementManager achievementManager;
+  private LobbyManager lobbyManager;
+  private WeatherHandler weatherHandler;
   private ArgumentsRegistry argumentsRegistry;
   private LastWordsManager lastWordsManager;
   private TrailsManager trailsManager;
@@ -62,6 +75,12 @@ public class Main extends PluginMain {
     long start = System.currentTimeMillis();
     MessageInitializer messageInitializer = new MessageInitializer(this);
     super.onEnable();
+    // The MiniGamesBox error reporter hooks the global server logger. When its ReportedException
+    // class cannot be loaded it throws inside every logged exception, hides the real error and
+    // floods the console, which lags the server. Detach it so real errors are printed normally.
+    if(getExceptionLogHandler() != null) {
+      org.bukkit.Bukkit.getLogger().removeHandler(getExceptionLogHandler());
+    }
     getDebugger().debug("[System] [Plugin] Initialization start");
     arenaRegistry = new ArenaRegistry(this);
     new PlaceholderInitializer(this);
@@ -87,6 +106,14 @@ public class Main extends PluginMain {
     addFileName("skins");
     addFileName("special_blocks");
     addFileName("trails");
+    addFileName("arena_selector");
+    addFileName("lobby");
+    arenaWorldManager = new ArenaWorldManager(this);
+    arenaWorldManager.init();
+    lobbyManager = new LobbyManager(this);
+    new LobbyListener(this);
+    weatherHandler = new WeatherHandler(this);
+    achievementManager = new AchievementManager(this);
     Arena.init(this);
     ArenaUtils.init(this);
     new ArenaEvents(this);
@@ -105,6 +132,8 @@ public class Main extends PluginMain {
     hookManager = new HookManager(this);
     corpseHandler = new CorpseHandler(this);
     swordSkinManager = new SwordSkinManager(this);
+    arenaSetupManager = new ArenaSetupManager(this);
+    arenaSelectorGUI = new ArenaSelectorGUI(this);
     new PluginEvents(this);
     addPluginMetrics();
   }
@@ -135,6 +164,49 @@ public class Main extends PluginMain {
   @Override
   public ArenaManager getArenaManager() {
     return arenaManager;
+  }
+
+  public ArenaWorldManager getArenaWorldManager() {
+    return arenaWorldManager;
+  }
+
+  public ArenaSelectorGUI getArenaSelectorGUI() {
+    return arenaSelectorGUI;
+  }
+
+  public ArenaSetupManager getArenaSetupManager() {
+    return arenaSetupManager;
+  }
+
+  public AchievementManager getAchievementManager() {
+    return achievementManager;
+  }
+
+  public LobbyManager getLobbyManager() {
+    return lobbyManager;
+  }
+
+  public WeatherHandler getWeatherHandler() {
+    return weatherHandler;
+  }
+
+  @Override
+  public void onDisable() {
+    if(arenaWorldManager != null) {
+      arenaWorldManager.setShuttingDown(true);
+    }
+    if(arenaSetupManager != null) {
+      // Restore gamemode/location of admins that are still in the setup
+      for(org.bukkit.entity.Player player : getServer().getOnlinePlayers()) {
+        if(arenaSetupManager.isInSetup(player)) {
+          arenaSetupManager.endSetup(player, true);
+        }
+      }
+    }
+    super.onDisable();
+    if(arenaWorldManager != null) {
+      arenaWorldManager.unloadAll();
+    }
   }
 
   public LastWordsManager getLastWordsManager() {

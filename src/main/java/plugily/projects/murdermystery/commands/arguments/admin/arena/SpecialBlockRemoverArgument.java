@@ -58,7 +58,7 @@ public class SpecialBlockRemoverArgument {
         public void execute(CommandSender sender, String[] args) {
           // no need for check as argument is only for players
           Player player = (Player) sender;
-          Block targetBlock = player.getTargetBlock(null, 7);
+          Block targetBlock = player.getTargetBlock((java.util.Set<Material>) null, 7);
           if (targetBlock.getType() == Material.CAULDRON
             || targetBlock.getType() == XMaterial.ENCHANTING_TABLE.parseMaterial()) {
             for (IPluginArena arena : registry.getPlugin().getArenaRegistry().getArenas()) {
@@ -69,7 +69,7 @@ public class SpecialBlockRemoverArgument {
               if (pluginArena.getSpecialBlocks().isEmpty()) {
                 continue;
               }
-              if (pluginArena.getPlayerSpawnPoints().get(0).getWorld() != player.getWorld()) {
+              if (pluginArena.getPlayerSpawnPoints().isEmpty() || pluginArena.getPlayerSpawnPoints().get(0).getWorld() != player.getWorld()) {
                 continue;
               }
               // get all special blocks
