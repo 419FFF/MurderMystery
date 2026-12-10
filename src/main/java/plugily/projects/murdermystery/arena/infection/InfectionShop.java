@@ -173,11 +173,11 @@ implements Listener {
             this.buyArmor(arena, player, user, 3, this.price("Infection.Shop.Diamond-Armor", 120), "diamond armor");
         } else if (this.hasMarker(clicked, STEAK)) {
             int amount = this.plugin.getConfig().getInt("Infection.Shop.Steak.Amount", 3);
-            this.purchase(arena, player, user, this.price("Infection.Shop.Steak.Cost", 6), "steak", () -> player.getInventory().addItem(new ItemStack[]{new ItemStack(Material.COOKED_BEEF, amount)}));
+            this.purchase(arena, player, user, this.price("Infection.Shop.Steak.Cost", 6), "steak", () -> this.giveOrDrop(player, new ItemStack(Material.COOKED_BEEF, amount)));
         } else if (this.hasMarker(clicked, APPLE)) {
-            this.purchase(arena, player, user, this.price("Infection.Shop.Apple.Cost", 18), "a golden apple", () -> player.getInventory().addItem(new ItemStack[]{new ItemStack(Material.GOLDEN_APPLE, 1)}));
+            this.purchase(arena, player, user, this.price("Infection.Shop.Apple.Cost", 18), "a golden apple", () -> this.giveOrDrop(player, new ItemStack(Material.GOLDEN_APPLE, 1)));
         } else if (this.hasMarker(clicked, GAPPLE)) {
-            this.purchase(arena, player, user, this.price("Infection.Shop.Enchanted-Apple", 48), "an enchanted apple", () -> player.getInventory().addItem(new ItemStack[]{new ItemStack(Material.GOLDEN_APPLE, 1, (short) 1)}));
+            this.purchase(arena, player, user, this.price("Infection.Shop.Enchanted-Apple", 48), "an enchanted apple", () -> this.giveOrDrop(player, new ItemStack(Material.GOLDEN_APPLE, 1, (short) 1)));
         }
     }
 
@@ -236,7 +236,17 @@ implements Listener {
             existing.setAmount(Math.min(64, existing.getAmount() + amount));
             return;
         }
-        player.getInventory().addItem(new ItemStack[]{new ItemStack(Material.ARROW, amount)});
+        this.giveOrDrop(player, new ItemStack(Material.ARROW, amount));
+    }
+
+    /**
+     * Gold is already taken when an item is handed out, so anything that does not fit
+     * in the inventory is dropped at the player's feet instead of being lost.
+     */
+    private void giveOrDrop(Player player, ItemStack item) {
+        for (ItemStack left : player.getInventory().addItem(new ItemStack[]{item}).values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), left);
+        }
     }
 
     private void stripSwords(Player player) {
