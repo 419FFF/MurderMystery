@@ -63,6 +63,17 @@ public class ArenaManager extends PluginArenaManager {
           + plugin.getCommandAdminPrefix() + " setuparena exit first.");
       return;
     }
+    IArenaState joinState = arena.getArenaState();
+    boolean joinable = joinState != IArenaState.IN_GAME && joinState != IArenaState.ENDING && joinState != IArenaState.RESTARTING;
+    if(joinable && SlopParties.handleJoin(player, pluginArena, arena.getMaximumPlayers(), arena.getMaximumPlayers(),
+      () -> arena.getPlayers().size(),
+      member -> plugin.getArenaRegistry().getArena(member) != null,
+      member -> {
+        joinAttempt(member, arena);
+        return plugin.getArenaRegistry().getArena(member) != null;
+      })) {
+      return;
+    }
     super.joinAttempt(player, arena);
     ArenaUtils.updateNameTagsVisibility(player);
   }

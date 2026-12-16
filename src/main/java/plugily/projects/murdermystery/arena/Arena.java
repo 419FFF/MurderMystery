@@ -166,7 +166,7 @@ public class Arena extends PluginArena {
   @Override
   public int getMinimumPlayers() {
     int modeMinimum = isInfection() ? 2 : 3;
-    return Math.max(super.getMinimumPlayers(), modeMinimum);
+    return SlopParties.minPlayers(this, Math.max(super.getMinimumPlayers(), modeMinimum));
   }
 
   public List<Player> getInfected() {

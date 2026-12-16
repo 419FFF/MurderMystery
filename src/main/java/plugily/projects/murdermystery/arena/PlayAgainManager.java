@@ -137,6 +137,9 @@ public class PlayAgainManager implements Listener {
       if(!open || candidate.getPlayers().size() >= candidate.getMaximumPlayers()) {
         continue;
       }
+      if(!SlopParties.fits(player, candidate, candidate.getMaximumPlayers(), candidate.getMaximumPlayers(), candidate.getPlayers().size())) {
+        continue;
+      }
       if(best == null || candidate.getPlayers().size() > best.getPlayers().size()) {
         best = candidate;
       }
